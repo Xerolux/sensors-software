@@ -215,12 +215,19 @@ import hashlib
 import os
 import shutil
 
+def _project_dir(env):
+    # env.GetProjectDir() only exists since PlatformIO 6.2; the include directory
+    # is always <project>/include
+    if hasattr(env, "GetProjectDir"):
+        return env.GetProjectDir()
+    return os.path.dirname(env.subst("$PROJECTINCLUDE_DIR"))
+
 def _file_md5_hexdigest(fname):
     return hashlib.md5(open(fname, 'rb').read()).hexdigest()
 
 def after_build(source, target, env):
     # "builds/" lives in the project directory, not in the current working directory
-    builds_dir = os.path.join(env.GetProjectDir(), "builds")
+    builds_dir = os.path.join(_project_dir(env), "builds")
     if not os.path.exists(builds_dir):
         os.mkdir(builds_dir)
 
@@ -245,9 +252,10 @@ env.AddPostAction("$BUILD_DIR/firmware.bin", after_build)
 Import("env")
 import os
 
-_shared = os.path.normpath(os.path.join(env.GetProjectDir(), os.pardir, "airrohr-firmware", "platformio_script.py"))
+_project_dir = os.path.dirname(env.subst("$PROJECTINCLUDE_DIR"))
+_shared = os.path.normpath(os.path.join(_project_dir, os.pardir, "airrohr-firmware", "platformio_script.py"))
 with open(_shared) as _f:
-    exec(compile(f.read(), _shared, "exec"), globals())
+    exec(compile(_f.read(), _shared, "exec"), globals())
 ```
 `.gitmodules`: den Block `[submodule "esp8266-arduino/ppd42ns-wificonfig-ppd-sds-dht/lib/TinyGPSPlus"]` mit seinen drei Zeilen und der Leerzeile davor löschen.
 

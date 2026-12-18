@@ -45,41 +45,77 @@ const char WEB_PAGE_HEADER[] PROGMEM = "<!DOCTYPE html><html lang='" INTL_LANG "
 <title>{t}</title>";
 
 const char WEB_PAGE_STATIC_CSS[] PROGMEM = "\
-body{font-family:Arial,sans-serif;margin:0}\
-.content{margin:10px}\
-.footer{height:48px;background:#f5f5f5;width:100%}\
+:root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#2563eb;--accent-2:#1d4ed8;--accent-soft:#eff6ff;--danger:#dc2626;--danger-2:#b91c1c;--ok:#15803d;--head-a:#2563eb;--head-b:#1e40af;--shadow:0 1px 3px rgba(15,23,42,.08),0 4px 12px rgba(15,23,42,.06)}\
+@media (prefers-color-scheme: dark){:root{--bg:#0b1220;--surface:#151e31;--text:#e2e8f0;--muted:#94a3b8;--border:#273449;--accent:#60a5fa;--accent-2:#93c5fd;--accent-soft:#1e293b;--danger:#f87171;--danger-2:#fca5a5;--ok:#4ade80;--head-a:#1e3a8a;--head-b:#172554;--shadow:none}}\
+*{box-sizing:border-box}\
+body{font-family:system-ui,-apple-system,\"Segoe UI\",Roboto,\"Helvetica Neue\",Arial,sans-serif;margin:0;background:var(--bg);color:var(--text);line-height:1.45}\
+.content{margin:0 auto;padding:16px;max-width:860px}\
+h3,h4{margin:0 0 .6em}\
+h4{color:var(--muted);font-weight:600}\
+a{color:var(--accent)}\
+.canvas{display:flex;align-items:center;gap:16px;min-height:118px;margin-bottom:20px;padding:0 16px;background:linear-gradient(135deg,var(--head-a),var(--head-b));color:#fff}\
+.logo{display:inline-block;flex:0 0 auto}\
+.canvas-text h3{margin:0;font-size:1.25rem}\
+.canvas-text small{font-weight:600;opacity:.9}\
+table{border-collapse:collapse;width:100%;margin:0 0 12px}\
+td,th{padding:6px 8px;vertical-align:top;border-bottom:1px solid var(--border);text-align:left}\
+th{color:var(--muted);font-weight:600}\
 .r{text-align:right}\
-td{vertical-align:top}\
-.v>tbody>tr:nth-child(odd){background:#efefef}\
-.b{text-decoration:none;padding:10px;background:#2a9;color:#fff;display:block;width:auto;border-radius:5px;}\
-.wifi{background:0 0;color:#00f;padding:5px;display:inline;border:0;}\
-input[type=text]{width:100%}\
-input[type=password]{width:100%}\
-input[type=submit]{color:#fff;text-align:left;cursor:pointer;border-radius:5px;font-size:medium;background:#b33;padding:9px!important;width:100%;border-style:none}\
-input[type=submit]:hover{background:#d44}\
-.s_green{padding:9px !important;width:100%;border-style:none;background:#3ba;color:#fff;text-align:left}\
-.tabs{display:flex;flex-direction:row;align-items:stretch;align-content:flex-end;justify-content:flex-start}\
-.tab{padding:10px 20px;display:inline-block;color:#333}\
-.panels{min-height:200px;overflow:hidden;padding:20px;border:2px solid #3ba;margin-bottom:1em;}\
+.c{font-weight:600;margin:14px 0 6px}\
+input[type=text],input[type=password],input[type=number],select{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}\
+input[type=text]:focus,input[type=password]:focus,input[type=number]:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}\
+input[type=checkbox]{margin:0 6px 0 0;vertical-align:middle}\
+.b{display:inline-block;padding:10px 16px;border-radius:10px;background:var(--accent-soft);color:var(--accent);text-decoration:none;font-weight:600}\
+.btn,.s_green,input[type=submit]{display:inline-block;width:auto;padding:12px 16px;border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer;text-align:center}\
+.btn:hover,.s_green:hover,input[type=submit]:hover{background:var(--accent-2)}\
+.btn[disabled]{opacity:.5;cursor:not-allowed}\
+.s_red{background:var(--danger)!important}\
+.s_red:hover{background:var(--danger-2)!important}\
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}\
+.tab{padding:8px 16px;display:inline-block;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);cursor:pointer}\
+.panels{min-height:200px;overflow:hidden;padding:16px;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:var(--shadow);margin-bottom:1em}\
 .radio{display:none}.panel{display:none}\
-.canvas{min-height:118px;background:#3ba;margin-bottom:20px;}\
 #r4:checked~.panels>#panel4,#r1:checked~.panels>#panel1,#r3:checked~.panels>#panel3,#r2:checked~.panels>#panel2{display:block}\
-#r4:checked~.tabs>#tab4,#r1:checked~.tabs>#tab1,#r3:checked~.tabs>#tab3,#r2:checked~.tabs>#tab2{background:#3ba;color:#fff}";
+#r4:checked~.tabs>#tab4,#r1:checked~.tabs>#tab1,#r3:checked~.tabs>#tab3,#r2:checked~.tabs>#tab2{background:var(--accent);border-color:var(--accent);color:#fff}\
+.wifi{display:inline;padding:5px;border:0;background:none;color:var(--accent);text-decoration:underline;font:inherit}\
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:16px}\
+.tile{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow)}\
+.tile-label{display:block;color:var(--muted);font-size:.85rem}\
+.tile-value{display:block;font-size:1.6rem;font-weight:700}\
+.tile-value small{font-size:.85rem;font-weight:500;color:var(--muted);margin-left:4px}\
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}\
+.card{display:block;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);color:var(--text);text-decoration:none;font-weight:600}\
+.card:hover{border-color:var(--accent);color:var(--accent)}\
+.card.danger{color:var(--danger)}\
+.card.fw{display:block;max-width:520px}\
+.note{color:var(--muted);font-size:.9rem;margin:0 0 12px}\
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0 0 12px}\
+.kv span{color:var(--muted)}\
+.fw-label{display:block;font-weight:600;margin:8px 0}\
+.fw-actions{margin:12px 0}\
+.progress{height:10px;margin:8px 0;border-radius:999px;background:var(--border);overflow:hidden}\
+.progress>div{height:100%;width:0;background:var(--accent);transition:width .3s}\
+.result{padding:10px 12px;border-radius:10px;margin-top:8px}\
+.result.ok{background:rgba(21,128,61,.12);color:var(--ok)}\
+.result.err{background:rgba(220,38,38,.12);color:var(--danger)}\
+.footer{padding:24px 16px;color:var(--muted);font-size:.9rem;text-align:center}\
+.footer a{color:var(--accent)}";
 
 #define STATIC_PREFIX "/" INTL_LANG "_s1"
 
-const char WEB_PAGE_HEADER_HEAD[] PROGMEM = "<meta name='viewport' content='width=device-width'/>\
-<meta name='theme-color' content='#3ba'>\
+const char WEB_PAGE_HEADER_HEAD[] PROGMEM = "<meta name='viewport' content='width=device-width, initial-scale=1'/>\
+<meta name='color-scheme' content='light dark'>\
+<meta name='theme-color' content='#2563eb' media='(prefers-color-scheme: light)'>\
+<meta name='theme-color' content='#0b1220' media='(prefers-color-scheme: dark)'>\
 <link rel='stylesheet' href='" STATIC_PREFIX "?r=css&amp;v=" SOFTWARE_VERSION_STR "'>\
-</style>\
 </head><body>\
 <div class='canvas'>\
-<a class='b' href='/' style='background:none;display:inline'>\
-<img src='" STATIC_PREFIX "?r=logo' alt='" INTL_BACK_TO_HOME "' style='float:left;margin:16px' width='100' height='89'/></a>";
+<a class='logo' href='/' aria-label='" INTL_BACK_TO_HOME "'>\
+<img src='" STATIC_PREFIX "?r=logo' alt='" INTL_BACK_TO_HOME "' width='100' height='89'/></a>";
 
-const char WEB_PAGE_HEADER_BODY[] PROGMEM = "<h3 style='margin:0 10px; color:#fff;'>" INTL_PM_SENSOR "</h3>\
-<br/><small style='color:#fff;font-weight:700'>ID: {id} ({macid})<br/>" INTL_FIRMWARE ": " SOFTWARE_VERSION_STR "/" INTL_LANG "&nbsp;(" __DATE__ ")<br/>\
-</small></div><div class='content'><h4>" INTL_HOME " {n} {t}</h4>";
+const char WEB_PAGE_HEADER_BODY[] PROGMEM = "<div class='canvas-text'><h3>" INTL_PM_SENSOR "</h3>\
+<small>ID: {id} ({macid})<br/>" INTL_FIRMWARE ": " SOFTWARE_VERSION_STR "/" INTL_LANG "&nbsp;(" __DATE__ ")</small>\
+</div></div><div class='content'><h4>" INTL_HOME " {n} {t}</h4>";
 
 const char BR_TAG[] PROGMEM = "<br/>";
 const char WEB_DIV_PANEL[] PROGMEM = "</div><div class='panel' id='panel{v}'>";
@@ -88,21 +124,23 @@ const char TABLE_TAG_CLOSE_BR[] PROGMEM = "</table>";
 const char EMPTY_ROW[] PROGMEM = "<tr><td colspan='3'>&nbsp;</td></tr>";
 
 const char WEB_PAGE_FOOTER[] PROGMEM = "<br/><br/>"
-                "<a class='b' href='/' style='display:inline;'>" INTL_BACK_TO_HOME "</a><br/><br/><br/>"
-		"</div><footer class='footer'><div style='padding:16px'>"
-		"<a href='https://codefor.de/stuttgart/' target='_blank' rel='noreferrer' style='color:#3ba;'>"
-		"&copy; Open Knowledge Lab Stuttgart a.o. (Code for Germany)</a>&nbsp;&nbsp("
-                "<a href='https://github.com/opendata-stuttgart/sensors-software/labels/bug' target='_blank' rel='noreferrer'>" INTL_REPORT_ISSUE "</a>"
+                "<a class='b' href='/'>" INTL_BACK_TO_HOME "</a><br/><br/><br/>"
+		"</div><footer class='footer'><div>"
+		"<a href='https://codefor.de/stuttgart/' target='_blank' rel='noreferrer'>"
+		"&copy; Open Knowledge Lab Stuttgart a.o. (Code for Germany)</a>&nbsp;&nbsp;("
+                "<a href='https://github.com/Xerolux/sensors-software/issues' target='_blank' rel='noreferrer'>" INTL_REPORT_ISSUE "</a>"
 		")</div></footer></body></html>\r\n";
 
-const char WEB_ROOT_PAGE_CONTENT[] PROGMEM = "<a class='b' href='/values'>{t}</a><br/>\
-<a class='b' href='/status'>{s}</a><br/>\
-<a class='b' href='/firmware'>{fw}</a><br/>\
-<a class='b' href='https://maps.sensor.community/' target='_blank' rel='noreferrer'>" INTL_ACTIVE_SENSORS_MAP "</a><br/>\
-<a class='b' href='/config'>{conf}</a><br/>\
-<a class='b' href='/removeConfig'>" INTL_CONFIGURATION_DELETE "</a><br/>\
-<a class='b' href='/reset'>{restart}</a><br/>\
-<a class='b' href='/debug'>{debug}</a><br/>";
+const char WEB_ROOT_PAGE_CONTENT[] PROGMEM = "<div class='cards'>\
+<a class='card' href='/values'>{t}</a>\
+<a class='card' href='/status'>{s}</a>\
+<a class='card' href='/firmware'>{fw}</a>\
+<a class='card' href='https://maps.sensor.community/' target='_blank' rel='noreferrer'>" INTL_ACTIVE_SENSORS_MAP "</a>\
+<a class='card' href='/config'>{conf}</a>\
+<a class='card danger' href='/removeConfig'>" INTL_CONFIGURATION_DELETE "</a>\
+<a class='card danger' href='/reset'>{restart}</a>\
+<a class='card' href='/debug'>{debug}</a>\
+</div>";
 
 const char WEB_CONFIG_SCRIPT[] PROGMEM = "<script>\
 function setSSID(ssid){document.getElementById('wlanssid').value=ssid.innerText||ssid.textContent;document.getElementById('wlanpwd').focus();}\
@@ -115,7 +153,7 @@ const char WEB_REMOVE_CONFIG_CONTENT[] PROGMEM = "<h3>" INTL_CONFIGURATION_REALL
 <td><a class='b' href='/'>" INTL_CANCEL "</a></td></tr></table>";
 
 const char WEB_RESET_CONTENT[] PROGMEM = "<h3>" INTL_REALLY_RESTART_SENSOR "</h3>" \
-"<table><tr><td><form method='POST' action'/reset'>" \
+"<table><tr><td><form method='POST' action='/reset'>" \
 "<input type='submit' class='s_red' name='submit' value='" INTL_RESTART "'/>"\
 "</form></td><td><a class='b' href='/'>" INTL_CANCEL "</a></td></tr></table>";
 
@@ -160,22 +198,7 @@ const char WEB_NC10[] PROGMEM = "NC10";
 const char WEB_TPS[] PROGMEM = "TPS";
 const char WEB_GPS[] PROGMEM = "GPS";
 
-const char WEB_FIRMWARE_PAGE_CONTENT[] PROGMEM = "<style>\
-.card{background:#fff;border:1px solid #e0e0e0;border-radius:10px;padding:16px;max-width:520px}\
-.note{color:#666;margin-bottom:12px}\
-.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin-bottom:12px}\
-.kv span{color:#666}\
-.fw-label{display:block;font-weight:bold;margin:8px 0}\
-.fw-actions{margin:12px 0}\
-.btn{padding:10px 16px;border:0;border-radius:8px;background:#2a9;color:#fff;font:inherit;cursor:pointer}\
-.btn[disabled]{opacity:.5;cursor:not-allowed}\
-.progress{height:10px;background:#efefef;border-radius:6px;overflow:hidden;margin:8px 0}\
-.progress>div{height:100%;width:0;background:#2a9;transition:width .3s}\
-.result{padding:10px 12px;border-radius:8px;margin-top:8px}\
-.result.ok{background:#e6f4ea;color:#1d7a3a}\
-.result.err{background:#fdecea;color:#b33}\
-</style>\
-<div class='card'>\
+const char WEB_FIRMWARE_PAGE_CONTENT[] PROGMEM = "<div class='card fw'>\
 <div class='note'>" INTL_FIRMWARE_NOTE "</div>\
 <div class='kv'><span>" INTL_FIRMWARE_CURRENT "</span><b>" SOFTWARE_VERSION_STR "</b>\
 <span>" INTL_FIRMWARE_BUILD "</span><b>" __DATE__ "</b></div>\
@@ -200,3 +223,9 @@ if(ok){setTimeout(function(){location.href='/';},20000);}else{b.disabled=false;f
 x.onerror=function(){r.className='result err';r.textContent='" INTL_FIRMWARE_FAILED "';b.disabled=false;f.disabled=false;};\
 x.open('POST','/update');x.send(d);};\
 })();</script>";
+
+const char WEB_UNIT_UGM3[] PROGMEM = "\xc2\xb5g/m\xc2\xb3";
+const char WEB_UNIT_C[] PROGMEM = "\xc2\xb0" "C";
+const char WEB_UNIT_HPA[] PROGMEM = "hPa";
+const char WEB_UNIT_PPM[] PROGMEM = "ppm";
+const char WEB_UNIT_PERCENT[] PROGMEM = "%";

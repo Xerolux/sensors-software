@@ -1596,7 +1596,111 @@ static void webserver_root()
 		start_html_page(page_content, emptyString);
 		debug_outln_info(F("ws: root ..."));
 
-		// Enable Pagination
+		// tiles with the current values: only sensors that are on and delivered a valid value
+		auto add_tile = [&page_content](const __FlashStringHelper* label, const float value, const float undef, const __FlashStringHelper* unit) {
+			if (value == undef || isnan(value))
+			{
+				return;
+			}
+			RESERVE_STRING(tile, MED_STR);
+			tile = F("<div class='tile'><span class='tile-label'>{l}</span><span class='tile-value'>{v}<small>{u}</small></span></div>");
+			tile.replace(F("{l}"), label);
+			tile.replace(F("{v}"), String(value, 1));
+			tile.replace(F("{u}"), unit);
+			page_content += tile;
+		};
+
+		page_content += F("<div class='tiles'>");
+		if (count_sends)
+		{
+			float pm25 = -1.0f;
+			float pm10 = -1.0f;
+			const __FlashStringHelper* pm_unit = FPSTR(WEB_UNIT_UGM3);
+			if (cfg::ppd_read)
+			{
+				pm10 = last_value_PPD_P1;
+				pm25 = last_value_PPD_P2;
+				pm_unit = FPSTR(INTL_PARTICLES_PER_LITER);
+			}
+			if (cfg::pms_read)
+			{
+				pm10 = last_value_PMS_P1;
+				pm25 = last_value_PMS_P2;
+			}
+			if (cfg::hpm_read)
+			{
+				pm10 = last_value_HPM_P1;
+				pm25 = last_value_HPM_P2;
+			}
+			if (cfg::npm_read)
+			{
+				pm10 = last_value_NPM_P1;
+				pm25 = last_value_NPM_P2;
+			}
+			if (cfg::ips_read)
+			{
+				pm10 = last_value_IPS_P1;
+				pm25 = last_value_IPS_P2;
+			}
+			if (cfg::sps30_read)
+			{
+				pm10 = last_value_SPS30_P1;
+				pm25 = last_value_SPS30_P2;
+			}
+			if (cfg::sds_read)
+			{
+				pm10 = last_value_SDS_P1;
+				pm25 = last_value_SDS_P2;
+			}
+			add_tile(FPSTR(WEB_PM25), pm25, -1.0f, pm_unit);
+			add_tile(FPSTR(WEB_PM10), pm10, -1.0f, pm_unit);
+
+			// temperature, humidity and pressure: the last active sensor that provides them
+			float t = -128.0f;
+			float h = -1.0f;
+			float p = -1.0f;
+			if (cfg::dht_read)
+			{
+				t = last_value_DHT_T;
+				h = last_value_DHT_H;
+			}
+			if (cfg::ds18b20_read)
+			{
+				t = last_value_DS18B20_T;
+			}
+			if (cfg::htu21d_read)
+			{
+				t = last_value_HTU21D_T;
+				h = last_value_HTU21D_H;
+			}
+			if (cfg::sht3x_read)
+			{
+				t = last_value_SHT3X_T;
+				h = last_value_SHT3X_H;
+			}
+			if (cfg::bmp_read)
+			{
+				t = last_value_BMP_T;
+				p = last_value_BMP_P;
+			}
+			if (cfg::bmx280_read)
+			{
+				t = last_value_BMX280_T;
+				p = last_value_BMX280_P;
+				h = last_value_BME280_H;
+			}
+			if (cfg::scd30_read)
+			{
+				t = last_value_SCD30_T;
+				h = last_value_SCD30_H;
+				add_tile(FPSTR(SENSORS_SCD30), last_value_SCD30_CO2, 0.0f, FPSTR(WEB_UNIT_PPM));
+			}
+			add_tile(FPSTR(INTL_TEMPERATURE), t, -128.0f, FPSTR(WEB_UNIT_C));
+			add_tile(FPSTR(INTL_HUMIDITY), h, -1.0f, FPSTR(WEB_UNIT_PERCENT));
+			add_tile(FPSTR(INTL_PRESSURE), p != -1.0f ? p / 100.0f : -1.0f, -1.0f, FPSTR(WEB_UNIT_HPA)); // pressure is kept in pascal
+		}
+		page_content += F("</div>");
+
 		page_content += FPSTR(WEB_ROOT_PAGE_CONTENT);
 		page_content.replace(F("{t}"), FPSTR(INTL_CURRENT_DATA));
 		page_content.replace(F("{s}"), FPSTR(INTL_DEVICE_STATUS));
@@ -1828,8 +1932,6 @@ static void webserver_config_send_body_get(String &page_content)
 	add_form_input(page_content, Config_pwd_influx, FPSTR(INTL_PASSWORD), LEN_PASS_INFLUX - 1);
 	add_form_input(page_content, Config_measurement_name_influx, FPSTR(INTL_MEASUREMENT), LEN_MEASUREMENT_NAME_INFLUX - 1);
 	page_content += FPSTR(TABLE_TAG_CLOSE_BR);
-	page_content += F("</div></div>");
-
 	page_content += F("<div class='c'><b>MQTT / Home Assistant</b></div><div class='l'>");
 	page_content += form_checkbox(Config_send2mqtt, tmpl(FPSTR(INTL_SEND_TO), F("MQTT")), false);
 	page_content += FPSTR(WEB_NBSP_NBSP_BRACE);
@@ -1842,7 +1944,7 @@ static void webserver_config_send_body_get(String &page_content)
 	add_form_input(page_content, Config_pwd_mqtt, FPSTR(INTL_PASSWORD), LEN_PASS_MQTT - 1);
 	add_form_input(page_content, Config_topic_mqtt, F("MQTT Topic"), LEN_TOPIC_MQTT - 1);
 	page_content += FPSTR(TABLE_TAG_CLOSE_BR);
-	page_content += F("</div></div>");
+	page_content += F("</div></div></div>");
 	page_content += form_submit(FPSTR(INTL_SAVE_AND_RESTART));
 	page_content += FPSTR(BR_TAG);
 	page_content += FPSTR(WEB_BR_FORM);

@@ -1,3 +1,20 @@
+NRZ-2026-136-B2 (Xerolux fork)
+* Firmware update from the browser (/firmware) instead of the sensor.community auto update.
+  Requires flashing once via USB (new flash layout 4M flash / 1M file system) and entering the configuration again.
+* SDS011 watchdog: detection of missing values, repeated start, soft recovery of the serial port,
+  status on /status and via MQTT (sds_ok)
+* BME280: disturbed I2C transfers no longer produce bogus values, re-initialisation after repeated errors
+* MQTT / Home Assistant discovery works (streamed discovery messages, corrected keys, PPD42NS entities,
+  SDS011 error binary sensor); reconnect at most every 30 seconds
+* Web UI: modern light design with automatic dark mode, value tiles on the start page
+* Configurable NTP server, CORS on /data.json and /metrics, /values reloads automatically
+* openSenseMap API key (upstream PR #1076), WiFi status in the log (upstream PR #1042)
+* Fixes: config passwords up to 90 characters, static IP without DNS, escaped SSIDs, serial log only with login,
+  numeric form values (port range, minimum router mode duration), temperature correction for HTU21D/BMP180/SHT3x,
+  two decimal digits for the correction, display screen list, DS18B20, SPS30 and NPM timeouts, translations
+* Libraries pinned, GitHub Actions updated, Arduino Core 3.1.2 / platform 4.2.1
+* Details: docs/superpowers/specs/2026-12-18-fork-refresh-design.md
+
 NRZ-2024-134-B5
 * Go back to Arduino Core 2.7.4 as a workaround for stalling OTA downloads
 * Change setting of compiler optimization to -O3 for better performance

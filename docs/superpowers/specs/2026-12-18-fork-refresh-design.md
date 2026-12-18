@@ -2,7 +2,7 @@
 
 - **Stand:** 2026-12-18
 - **Repo:** `Xerolux/sensors-software` (Fork von `opendata-stuttgart/sensors-software`), Branch `feature/fork-refresh`
-- **Status:** Entwurf. Das Design wurde vorgestellt, eine ausdrückliche Freigabe liegt nicht vor. Umgesetzt wird der **Kernumfang nach Empfehlung**; alle Bausteine aus Abschnitt 11 sind **ausgeschlossen**.
+- **Status:** Freigegeben am 2026-12-18 im Chat. Kernumfang, alle optionalen Bausteine außer dem MOSFET-Stromschalter, dazu WebUI-Auffrischung und eigenes Firmware-Update per Browser-Upload.
 
 ## 1. Hintergrund und Ziele
 
@@ -16,6 +16,8 @@ Ziele dieser Auffrischung:
 4. Keine Wirrwerte mehr vom BME280 bei I2C-Störungen.
 5. Gezielt Fehler beheben, die in Reviews und im Upstream-Issues-Tracker belegt sind.
 6. Den Diff gegenüber Upstream kleiner halten, damit Merges konfliktarm bleiben.
+7. Das Community-Update entfernen und durch ein eigenes Update per Browser-Upload ersetzen.
+8. Das WebUI modernisieren (hell, mit automatischem Dunkelmodus).
 
 ## 2. Rahmenbedingungen und Entscheidungen
 
@@ -24,12 +26,15 @@ Ziele dieser Auffrischung:
 | Zielhardware | Nur ESP8266 (NodeMCU v3), Arduino | vom Nutzer gewählt |
 | ESP-IDF | Nicht möglich (gibt es für den ESP8266 nicht) | vom Nutzer bestätigt |
 | Vorgehen | Chirurgisch, merge-freundlich: gleiche Dateien, Upstream-Stil (Tabs, Allman-Klammern) | vom Nutzer gewählt |
-| Umbaurecht | Nur eigener Code (MQTT/HA, SCD30-Teile, neuer Watchdog) darf umgebaut werden | Empfehlung |
+| Umbaurecht | Nur eigener Code (MQTT/HA, SCD30-Teile, Watchdog, Update-Seite, WebUI-Stylesheet) darf umgebaut werden | Empfehlung |
 | Verhalten | Bleibt identisch, außer an den in Abschnitt 9 dokumentierten Fehlerstellen | – |
-| Bibliotheken | Exakt pinnen (reproduzierbare Releases, entspricht dem Kommentar in `platformio.ini`) | Empfehlung, keine Rückmeldung |
-| Upstream-PRs | Nur #1076 übernehmen | Empfehlung, keine Rückmeldung |
+| Bibliotheken | Exakt pinnen (reproduzierbare Releases, entspricht dem Kommentar in `platformio.ini`) | Empfehlung, im Design bestätigt |
+| Upstream-PRs | #1076 und #1042 übernehmen | vom Nutzer gewählt (alles Optionale) |
+| Firmware-Update | Nur Upload im Browser; kein Download von URL, keine automatische Prüfung | vom Nutzer gewählt |
+| WebUI | Modern hell, Dunkelmodus automatisch nach Systemeinstellung | vom Nutzer gewählt |
+| MOSFET-Stromschalter | Nicht Bestandteil (der Nutzer baut keinen ein) | vom Nutzer abgelehnt |
 
-Nicht-Ziele: Umbau der 6.500-Zeilen-`.ino`, Zusammenfassen der 28 Env-Blöcke, ESP32/IPv6, TLS für MQTT, eigener OTA-Feed, Legacy-Skripte (Python 2, Perl, R, Lua).
+Nicht-Ziele: Umbau der 6.500-Zeilen-`.ino`, Zusammenfassen der 28 Env-Blöcke, ESP32/IPv6, TLS für MQTT, Legacy-Skripte (Python 2, Perl, R, Lua).
 
 ## 3. Ist-Messung (Baseline, Branch `master`, Env `nodemcuv2`)
 
@@ -40,6 +45,7 @@ Nicht-Ziele: Umbau der 6.500-Zeilen-`.ino`, Zusammenfassen der 28 Env-Blöcke, E
 | Compiler-Warnungen in Projektquellen (`-Wall -Wextra`) | 3 (alle in der leeren `mqttCallback`) |
 | Buildzeit Env `nodemcuv2` | 79 s kalt, 41 s warm |
 | Build `airrohr-update-loader` auf Windows | **schlägt fehl** |
+| MQTT/HA-Discovery | **funktioniert nicht** (Puffer 256 B, falsche Schlüssel) |
 
 ## 4. Abhängigkeiten, Build, CI, Doku
 
@@ -47,6 +53,7 @@ Nicht-Ziele: Umbau der 6.500-Zeilen-`.ino`, Zusammenfassen der 28 Env-Blöcke, E
 - Plattform bleibt `espressif8266@4.2.1` (neueste Veröffentlichung, Arduino Core 3.1.2 ist der letzte Core-Release).
 - Bibliotheken werden exakt gepinnt: OneWire 2.3.8, LiquidCrystal_I2C 1.1.4, Adafruit BMP085 1.2.4, Adafruit HTU21DF 1.1.2, Adafruit SHT31 2.2.2, DallasTemperature 4.1.0 (vorher `^4.0.6`), SparkFun SCD30 1.0.20, PubSubClient 2.8, ArduinoJson 7.4.3, ThingPulse OLED 4.6.2, TinyGPSPlus 1.1.0, Adafruit BusIO 1.17.4.
 - Der Kommentar „reflecting the Arduino Core 2.7.4 release" wird korrigiert.
+- `board_build.ldscript` wird `eagle.flash.4m1m.ld` (vorher `eagle.flash.4m3m.ld`), siehe Abschnitt 6.
 
 **CI (`.github/workflows/`)**
 - `actions/checkout@v7`, `actions/setup-python@v7` (Python 3.13), `actions/cache@v6`, `actions/upload-artifact@v7`, `softprops/action-gh-release@v3`.
@@ -54,9 +61,10 @@ Nicht-Ziele: Umbau der 6.500-Zeilen-`.ino`, Zusammenfassen der 28 Env-Blöcke, E
 - Cache für `~/.platformio/.cache`, Schlüssel aus `platformio.ini` und Workflows (vorher pip-Cache mit Schlüssel auf eine nicht existierende `requirements.txt`).
 - `permissions: contents: read` (Release-Workflow: `contents: write`), `concurrency` pro Workflow und Ref.
 - Der `create:`-Trigger entfällt (baut zusätzlich zum ersten Push).
-- Unverändert: ein Job, alle 28 Envs bei jedem Push.
+- Ein Job. Push auf `master`/`beta*`: alle 28 Envs. Pull-Requests und Push auf `feature/**`: nur `nodemcuv2` und `nodemcuv2_en`.
+- Der Update-Loader wird nicht mehr gebaut und nicht mehr als Artefakt hochgeladen (Abschnitt 6). Das Verzeichnis `airrohr-update-loader` bleibt erhalten.
 
-**Update-Loader**
+**Update-Loader (nur Reparatur, damit er lokal baut)**
 - `airrohr-update-loader/platformio_script.py`: Der Git-Symlink wird durch eine echte Datei ersetzt, die das geteilte Skript des Firmware-Projekts ausführt.
 - `lang = loader` wird zu `custom_lang = loader`.
 - `platformio_script.py` (Firmware) legt `builds/` relativ zum Projektverzeichnis an (`env.GetProjectDir()`), nicht relativ zum Arbeitsverzeichnis.
@@ -101,9 +109,20 @@ Unverändert: SDS, PMS, HPM, NPM, IPS, SPS30, `GPS_lat`, `GPS_lon`, `signal`. Ob
 
 **Payload-Regel (Zustand, pro Sendeintervall):** Aus `data` werden alle Objekte des Arrays `sensordatavalues` übernommen, jedes als `"<value_type>":"<value>"`. Ausgenommen sind `samples`, `min_micro`, `max_micro`, `interval`. Werte bleiben Zeichenketten wie bisher. Ist `sds_read` an, wird `"sds_ok":0|1` angehängt (1 = im letzten Messzyklus gültige Frames empfangen). Dazu ein HA-`binary_sensor` „SDS011 Fehler" (`device_class: problem`, nur bei `sds_read`), damit eine Benachrichtigung möglich ist.
 
-## 6. Auto-Update
+## 6. Firmware-Update: Community raus, eigenes Update rein
 
-`AUTO_UPDATE` steht auf `1` und lädt von `firmware.sensor.community`. Da die MD5 eines Fork-Builds nie mit dem Upstream-Bild übereinstimmt, ersetzt der erste Update-Check die Fork-Firmware durch die Upstream-Firmware. Soll: `#define AUTO_UPDATE 0` in `ext_def.h` mit Kommentar; im Web-UI weiter einschaltbar.
+**Befund.** Die Firmware lädt Updates von `firmware.sensor.community` (Zweitstufen-Loader). Für einen Fork ist das falsch: Die MD5 stimmt nie überein, der Fork würde beim ersten Update-Check durch die Upstream-Firmware ersetzt.
+
+**Warum ein neues Flash-Layout nötig ist.** Der `Update`-Mechanismus des Arduino-Core schreibt das neue Image in den freien Teil des App-Bereichs; der Bootloader kopiert es beim Neustart an den Anfang. Dafür müssen **beide** Images in den App-Bereich passen. Mit dem heutigen Layout `eagle.flash.4m3m.ld` (App 1 MB, Dateisystem 3 MB) ist das unmöglich (752 KB + 752 KB > 1 MB) – der Grund, warum Upstream den Zweitstufen-Loader gebaut hat. Mit `eagle.flash.4m1m.ld` (App ca. 2,8 MB, Dateisystem 1 MB) passt es mit viel Luft.
+
+**Folge für den Nutzer:** Das erste Flashen mit dem neuen Layout muss **per USB** erfolgen. Das Dateisystem liegt dann an einer anderen Stelle, die alte Konfiguration ist weg und muss **einmalig neu eingegeben** werden. Danach funktionieren Updates über den Browser.
+
+**Soll**
+- Entfernt werden: `twoStageOTAUpdate()`, `fwDownloadStream()`, `fwDownloadStreamFile()`, `launchUpdateLoader()`, die Konstanten `FW_DOWNLOAD_HOST`, `FW_DOWNLOAD_PORT`, `FW_2ND_LOADER_URL`, `OTA_BASENAME`, `PAUSE_BETWEEN_UPDATE_ATTEMPTS_MS`, die Config-Felder `auto_update` und `use_beta` samt Checkboxen, Sprachwahl und Statuszeilen. Alte Schlüssel in `config.json` werden ignoriert.
+- Neue Seite **`/firmware`** im WebUI: aktuelle Version und Build-Datum, Dateiwahl (`.bin`), Fortschritt, Ergebnis. Der Upload läuft per `XMLHttpRequest` an `/update`.
+- **`/update`** wird vom `ESP8266HTTPUpdateServer` des Core bedient (Feldname `firmware`). Zugang wie bei `/config`: mit Basis-Login, wenn aktiviert; im Konfigurationsmodus ohne Login.
+- Vor dem Flashen wird der SDS011 (und PMS/HPM) gestoppt (Abschnitt 7, E1), weil der Neustart sonst den Sensor abstürzen lassen kann.
+- Die NTP-Zeitsynchronisierung bleibt (sie wird für TLS und Zeitstempel gebraucht).
 
 ## 7. SDS011-Watchdog (neuer eigener Code)
 
@@ -117,7 +136,7 @@ Befund: Die Firmware schickt Kommandos blind (`SDS_cmd()` liefert `cmd != Stop`)
 | E4 | Sanfter Wiederanlauf | Bei jedem 3. fehlgeschlagenen Zyklus (3, 6, 9 …): RX leeren, `serialSDS` neu initialisieren (`end()`, `begin()`, `enableIntTx`, Timeout), `ContinuousMode` + `Start`; Zähler `sds_soft_recoveries` |
 | E5 | Sichtbar | Statusseite: Zeile „SDS011" mit `OK` oder `NO DATA (n)`, Zeile „SDS011 recoveries" mit dem Zähler; `sds_ok` per MQTT (Payload-Regel in Abschnitt 5) |
 
-Grenze: E4 behebt Fehler auf der NodeMCU-Seite (verlorene Initialisierung, hängende SoftwareSerial). Ein abgestürztes Sensor braucht eine Stromunterbrechung; dafür ist in diesem Umfang **keine** GPIO-Schaltung vorgesehen (Abschnitt 11).
+Grenze: E4 behebt Fehler auf der NodeMCU-Seite (verlorene Initialisierung, hängende SoftwareSerial). Ein abgestürztes Sensor braucht eine Stromunterbrechung; der Nutzer baut dafür **keinen MOSFET** ein, also gibt es bewusst **keine** GPIO-Schaltung in der Firmware.
 
 ## 8. BME280: keine Wirrwerte mehr
 
@@ -159,31 +178,54 @@ Soll (`fetchSensorBMX280`):
 - Auskommentierten Code (`//server.addHandler…`) entfernen; Einrückung der MQTT-Zeilen in `airrohr-cfg.h.py` angleichen.
 - `RESERVE_STRING(data, LARGE_STR)` → `XLARGE_STR` (weniger `realloc` des langlebigen Daten-Strings).
 - `LoggingSerial::popLines()`: Puffer einmal reservieren statt byteweise `+=`.
+- Stylesheet-Adresse bekommt eine Versionsangabe, damit Browser nach einem Firmware-Update nicht 30 Tage das alte Stylesheet aus dem Cache nehmen.
 
-## 11. Nicht im Umfang (optional, nicht gewählt)
+## 11. WebUI: modern hell mit automatischem Dunkelmodus
 
-- GPIO-gesteuerte Stromversorgung des SDS011 für eine automatische Stromunterbrechung.
-- Upstream-PR #1042 (WiFi-Status im Log).
-- Verkürzte CI-Builds für Pull-Requests.
-- CORS-Header für `data.json` (#352), einstellbarer NTP-Server (#1021), Auto-Refresh der Werte-Seite (#977).
+Die Seiten werden aus PROGMEM-Schnipseln und `String`s in `start_html_page()` … `end_html_page()` aufgebaut; das Stylesheet `WEB_PAGE_STATIC_CSS` in `html-content.h` wird unter `/<LANG>_s1?r=css` ausgeliefert und nutzt nur wenige Klassen (`.b`, `.s_red`, `.s_green`, `.v`, `.wifi`, `.tabs/.tab/.panels/.panel/.radio`, `.canvas`, `.footer`, `.content`). Die Logik der Seiten bleibt unberührt.
+
+| # | Baustein | Soll |
+|---|---|---|
+| U1 | Stylesheet | Vollständig neu, mit CSS-Variablen; System-Schrift; Karten mit abgerundeten Ecken und weichem Schatten; blaue Akzente; Schaltflächen in „primär" und „gefährlich"; Tabellen mit Linien statt Zebrastreifen; Tabs als Pillen; responsives Grid. Block `@media (prefers-color-scheme: dark)` tauscht nur die Variablen |
+| U2 | Kopfzeile | `<meta name='color-scheme' content='light dark'>`; Kopf als Farbverlauf; Logo, ID und Version bleiben |
+| U3 | Startseite | Kacheln für die aktuellen Werte (PM2.5, PM10, Temperatur, Luftfeuchte, Luftdruck, CO₂ – nur die Sensoren, die an sind und einen gültigen Wert haben), darunter die Links als Karten im Grid, neu: „Firmware-Update" |
+| U4 | Seite `/firmware` | Karte mit aktueller Version und Build-Datum, Dateiwahl, Fortschrittsbalken, Ergebnis; nach erfolgreichem Update lädt die Seite nach 20 s neu |
+| U5 | Texte | sechs neue `INTL_*`-Schlüssel in allen 29 Sprachdateien (Deutsch in `intl_de.h`, Englisch sonst) |
+
+## 12. Optionale Bausteine (vom Nutzer gewählt)
+
+| # | Baustein | Umsetzung | Beleg |
+|---|---|---|---|
+| O1 | Upstream-PR #1042 | Unverändert übernehmen: `debug_outln_WiFi()` zeigt beim Verbinden den WLAN-Status statt Punkte, `display_debug()` loggt seinen Text, `debug_outln_info(const __FlashStringHelper*, int)` in `utils.cpp/.h` | – |
+| O2 | Schnellere CI-Builds | Pull-Requests und `feature/**` bauen nur `nodemcuv2` und `nodemcuv2_en` | – |
+| O3 | CORS | `Access-Control-Allow-Origin: *` auf `/data.json` und `/metrics` | #352 |
+| O4 | Einstellbarer NTP-Server | Config-Feld `ntp_server` (String, 64 Zeichen, Default leer = Pool-Server); Formularfeld „NTP Server" hinter Messintervall/Konfigurationsmodus; `setupNetworkTime()` nutzt den eigenen Server als ersten, `1.pool.ntp.org` als Fallback | #1021 |
+| O5 | Auto-Refresh der Werte-Seite | `/values` lädt sich per Skript alle `sending_intervall_ms` neu | #977 |
+
+## 13. Nicht im Umfang
+
+- GPIO-gesteuerte Stromversorgung des SDS011 (der Nutzer baut keinen MOSFET ein).
+- Firmware-Download von URL und automatische Update-Prüfung.
 - Upstream-PRs #1074, #1032, #1039, #1038, #992, #847, #845.
 - Optimierungen für Hardware, die nicht verbaut ist (OLED, NPM/IPS-Parsing, DHT, DS18B20-Wartezeit), `add_Value2Json`, TLS für MQTT.
 
-## 12. Verifikation
+## 14. Verifikation
 
 | Prüfung | Ziel |
 |---|---|
 | `pio run -e nodemcuv2` nach jedem Schritt | grün |
 | `-Wall -Wextra` in Projektquellen | 0 Warnungen |
-| RAM statisch | höchstens 36.300 B |
-| Flash | 751.603 B plus grob 3–5 KB |
+| RAM statisch | höchstens 36.300 B zuzüglich WebUI (Ziel: unter 37.000 B) |
+| Flash | 751.603 B plus grob 20–40 KB (Stylesheet, Update-Server, Watchdog) |
 | Whitespace-Schritt | `firmware.bin` md5-identisch |
-| Alle 28 Envs und Update-Loader | grün; Loader-Build auf Windows funktioniert |
+| Alle 28 Envs | grün; Loader baut lokal |
 | Watchdog-Zustandslogik und Payload-Transformer | Logiktest auf dem PC (Wegwerf-Harness außerhalb des Repos) |
+| WebUI | Seiten werden im Build ausgeliefert; Layout am Desktop und in Handy-Breite per Screenshot geprüft (lokal gerenderter Kopf der Seiten) |
+| NTP-Feld und CORS | Config speichern/lesen; `/data.json` und `/metrics` setzen den Header |
 | CI | grün nach Push; Push nur nach Freigabe durch den Nutzer |
 
-Nicht prüfbar ohne Hardware: das Verhalten auf dem Gerät. Dafür gibt es eine Checkliste für den Nutzer (flashen, Konfigurationsportal, SDS011-Werte, Watchdog-Test mit abgezogener Sensorleitung, HA-Entities inklusive BME280, Auto-Update bleibt aus, 48 h Dauerlauf).
+Nicht prüfbar ohne Hardware: Flashen im Gerät, OTA-Upload, Sensorverhalten. Dafür gibt es eine Checkliste für den Nutzer: einmalig per USB flashen, Konfiguration neu eingeben, OTA-Upload testen, Konfigurationsportal, SDS011-Werte, Watchdog-Test mit abgezogener Sensorleitung, HA-Entities inklusive BME280, 48 h Dauerlauf.
 
-## 13. Lieferung
+## 15. Lieferung
 
-Branch `feature/fork-refresh` im lokalen Klon, ein Commit je Schritt in dieser Reihenfolge: Abschnitt 10 → 4 → 9 → 8 → 5 → 6 → 7 → Version und `Versions.md`. Kein Push ohne Freigabe.
+Branch `feature/fork-refresh` im lokalen Klon, ein Commit je Schritt in dieser Reihenfolge: 10 → 4 → 12 (O1, O3–O5) → 9 → 8 → 5 → 7 → 6 → 11 → 12 (O2) → Version und `Versions.md`. Kein Push ohne Freigabe.

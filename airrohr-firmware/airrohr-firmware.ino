@@ -58,7 +58,7 @@
 #include <pgmspace.h>
 
 // increment on change
-#define SOFTWARE_VERSION_STR "NRZ-2026-136-B4"
+#define SOFTWARE_VERSION_STR "NRZ-2026-136-B5"
 String SOFTWARE_VERSION(SOFTWARE_VERSION_STR);
 
 /*****************************************************************
@@ -1374,15 +1374,7 @@ static void start_html_page(String &page_content, const String &title)
 
 	s = FPSTR(WEB_PAGE_HEADER_BODY);
 	s.replace("{t}", title);
-	if (!home)
-	{
-		// "Übersicht" leads back to the start page
-		s.replace("{n}", F("<a href='/'>" INTL_HOME "</a> &raquo; "));
-	}
-	else
-	{
-		s.replace("{n}", FPSTR(INTL_HOME));
-	}
+	s.replace("{n}", home ? String(INTL_HOME) : emptyString);
 	s.replace("{id}", esp_chipid);
 	s.replace("{macid}", esp_mac_id);
 	s.replace("{mac}", WiFi.macAddress());
@@ -2643,14 +2635,14 @@ static void webserver_debug_level()
 	page_content += F("</pre>");
 	page_content += F("<script>"
 					  "function slog_update() {"
-					  "fetch('/serial').then(r => r.text()).then((r) => {"
-					  "document.getElementById('slog').innerText += r;}).catch(err => console.log(err));};"
+					  "if(document.hidden)return;fetch('/serial').then(r => r.text()).then((r) => {"
+					  "var l=document.getElementById('slog');l.textContent=(l.textContent+r).slice(-32768);l.scrollTop=l.scrollHeight;}).catch(err => console.log(err));};"
 					  "setInterval(slog_update, 3000);"
 					  "</script>");
 	page_content += F("<h4>");
 	page_content += FPSTR(INTL_DEBUG_SETTING_TO);
 	page_content += F("</h4>"
-					  "<table style='width:100%;'>"
+					  "<table class='levels'>"
 					  "<tr><td style='width:25%;'><a class='b' href='/debug?lvl=0'>" INTL_NONE "</a></td>"
 					  "<td style='width:25%;'><a class='b' href='/debug?lvl=1'>" INTL_ERROR "</a></td>"
 					  "<td style='width:25%;'><a class='b' href='/debug?lvl=3'>" INTL_MIN_INFO "</a></td>"
@@ -2844,8 +2836,13 @@ static void webserver_static()
 	}
 	else if (server.arg(String('r')) == F("css"))
 	{
-		server.send_P(200, TXT_CONTENT_TYPE_TEXT_CSS,
-					  WEB_PAGE_STATIC_CSS, sizeof(WEB_PAGE_STATIC_CSS) - 1);
+		server.sendHeader(F("Content-Encoding"), F("gzip"));
+		server.send_P(200, TXT_CONTENT_TYPE_TEXT_CSS, ADMIN_CSS_GZ, sizeof(ADMIN_CSS_GZ) - 1);
+	}
+	else if (server.arg(String('r')) == F("ui"))
+	{
+		server.sendHeader(F("Content-Encoding"), F("gzip"));
+		server.send_P(200, PSTR("application/javascript"), ADMIN_JS_GZ, sizeof(ADMIN_JS_GZ) - 1);
 	}
 	else
 	{

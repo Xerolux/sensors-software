@@ -44,80 +44,27 @@ const char WEB_PAGE_HEADER[] PROGMEM = "<!DOCTYPE html><html lang='" INTL_LANG "
 <meta charset='utf-8'/>\
 <title>{t} &ndash; Xerolux Fork</title>";
 
-const char WEB_PAGE_STATIC_CSS[] PROGMEM = "\
-:root{--bg:#f4f7f7;--surface:white;--text:#142f32;--muted:#51696e;--border:#dae5e4;--accent:#007565;--accent-2:#00594e;--accent-soft:#e4f6ef;--danger:#be2436;--danger-2:#991b30;--ok:#15803d}\
-@media (prefers-color-scheme: dark){:root{--bg:#0b1220;--surface:#151e31;--text:#e2e8f0;--muted:#94a3b8;--border:#273449;--accent-soft:#1e293b;--danger:#f87171;--danger-2:#fca5a5;--ok:#4ade80;}}\
-*{box-sizing:border-box}\
-body{overflow-wrap:anywhere;font-family:system-ui,sans-serif;margin:0;background:var(--bg);color:var(--text);line-height:1.45}\
-.content{margin:0 auto;padding:16px;max-width:1060px}\
-h3,h4{margin:0 0 .6em}\
-h4{font-size:1.25rem}\
-a{color:var(--accent)}@media(prefers-color-scheme:dark){body a,body .wifi,body .b{color:#71dfcc}}\
-.canvas{display:flex;align-items:center;gap:14px;padding:18px max(16px,50% - 514px);background:#103f40;color:white}.logo img{width:64px;height:auto}\
-.logo{flex:none}\
-.canvas-text h3{margin:0;font-size:1.25rem}\
-.canvas-text small{font-weight:600}\
-.fork{display:inline-block;margin:4px;padding:2px 10px;border:1px solid rgba(255,255,255,.75);border-radius:999px;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;vertical-align:middle}\
-.fork-note{margin-top:6px}\
-table{border-collapse:collapse;width:100%;margin:0 0 12px}\
-td,th{padding:10px 5px;vertical-align:top;border-bottom:1px solid var(--border);text-align:left}\
-th{color:var(--muted);font-weight:600}\
-.r{text-align:right}\
-.c{font-weight:600;margin:14px 0 6px}\
-input:is([type=text],[type=password],[type=number]),select{width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}\
-input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}\
-input[type=checkbox]{margin:0 6px 0 0;vertical-align:middle}\
-.b{display:inline-block;padding:9px 15px;border:1px solid var(--accent);border-radius:10px;background:var(--accent-soft);color:var(--accent);text-decoration:none;font-weight:600}\
-.btn,.s_green,input[type=submit]{display:inline-block;padding:12px 16px;border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer;text-align:center}\
-.btn:hover,.s_green:hover,input[type=submit]:hover{background:var(--accent-2)}\
-.btn[disabled]{opacity:.5;cursor:not-allowed}\
-.s_red{background:var(--danger)!important}\
-.s_red:hover{background:var(--danger-2)!important}\
-.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}\
-.tab{text-align:center;flex:auto;padding:11px 15px;display:inline-block;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);cursor:pointer}\
-.panels{min-height:200px;padding:clamp(10px,2vw,24px);border:1px solid var(--border);border-radius:14px;background:var(--surface);margin-bottom:1em}\
-.radio{position:absolute;opacity:0;width:1px}.radio:focus-visible~ .tabs{outline:2px solid}.panel{display:none}\
-#r4:checked~.panels>#panel4,#r1:checked~.panels>#panel1,#r3:checked~.panels>#panel3,#r2:checked~.panels>#panel2{display:block}\
-#r4:checked~.tabs>#tab4,#r1:checked~.tabs>#tab1,#r3:checked~.tabs>#tab3,#r2:checked~.tabs>#tab2{background:var(--accent);border-color:var(--accent);color:#fff}\
-.wifi{display:inline;padding:5px;border:0;background:none;color:var(--accent);text-decoration:underline;font:inherit}\
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:16px}\
-.tile{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow)}\
-.tile-label{display:block;color:var(--muted);font-size:.85rem}\
-.tile-value{font-variant-numeric:tabular-nums;display:block;font-size:1.6rem;font-weight:700}\
-.tile-value small{font-size:.85rem;font-weight:500;color:var(--muted);margin-left:4px}\
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(212px,1fr));gap:12px}\
-.card{display:block;padding:20px 16px;background:var(--surface);border:1px solid var(--border);border-radius:14px;color:var(--text);text-decoration:none;font-weight:600}\
-.card:is(:hover,:focus-visible){border-color:var(--accent);color:var(--accent)}\
-.card.danger{color:var(--danger)}\
-.card.fw{display:block;max-width:520px}\
-.note{color:var(--muted);font-size:.9rem;margin:0 0 12px}\
-.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0 0 12px}\
-.kv span{color:var(--muted)}\
-.fw-label{display:block;font-weight:600;margin:8px 0}\
-.fw-actions{margin:12px 0}\
-.progress{height:10px;margin:8px 0;border-radius:999px;background:var(--border);overflow:hidden}\
-.progress>div{height:100%;width:0;background:var(--accent);transition:width .3s}\
-.result{padding:10px 12px;border-radius:10px;margin-top:8px}\
-.result.ok{background:rgba(21,128,61,.12);color:var(--ok)}\
-.result.err{background:rgba(220,38,38,.12);color:var(--danger)}\
-.footer{padding:24px 16px;color:var(--muted);font-size:.9rem;text-align:center}\
-input,select{max-width:100%}@media(max-width:600px){.content{padding:12px}.cards{grid-template-columns:1fr 1fr}.card{padding:15px 10px}.tab{padding:11px 7px}.panels{overflow-x:auto}td{font-size:.9rem}.logo img{width:46px}}";
-
 #define STATIC_PREFIX "/" INTL_LANG "_s1"
+#define ADMIN_ASSET(kind) STATIC_PREFIX "?r=" kind "&amp;v=" SOFTWARE_VERSION_STR "-" __TIME__
 
-const char WEB_PAGE_HEADER_HEAD[] PROGMEM = "<meta name='viewport' content='width=device-width, initial-scale=1'/>\
-<meta name='color-scheme' content='light dark'>\
-<meta name='theme-color' content='#103f40' media='(prefers-color-scheme: light)'>\
-<meta name='theme-color' content='#103f40' media='(prefers-color-scheme: dark)'>\
-<link rel='stylesheet' href='" STATIC_PREFIX "?r=css&amp;v=" SOFTWARE_VERSION_STR "-" __TIME__ "'>\
-</head><body>\
-<div class='canvas'>\
-<a class='logo' href='/' aria-label='" INTL_BACK_TO_HOME "'>\
-<img src='" STATIC_PREFIX "?r=logo' alt='" INTL_BACK_TO_HOME "' width='100' height='89'/></a>";
+const char WEB_PAGE_HEADER_HEAD[] PROGMEM =
+ "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+ "<link rel='stylesheet' href='" ADMIN_ASSET("css") "'>"
+ "<script defer src='" ADMIN_ASSET("ui") "'></script></head><body>"
+ "<header><div class='wrap bar'><a class='brand' href='/'><i data-i='wind'></i>airRohr <small>Xerolux Fork</small></a>"
+ "<nav><a href='/' data-i='grid'>" INTL_HOME "</a><a href='/values' data-i='chart'>Messwerte</a>"
+ "<a class='on' href='/#system' data-i='cpu'>System</a></nav>"
+ "<div class='actions'><button id='theme' aria-label='Farbschema wechseln' data-i='moon'></button>"
+ "<a href='/config' aria-label='Konfiguration' data-i='settings'></a></div></div></header>"
+ "<main class='wrap'><section class='hero'><canvas aria-hidden='true'></canvas><div class='intro'>";
 
-const char WEB_PAGE_HEADER_BODY[] PROGMEM = "<div class='canvas-text'><h3>" INTL_PM_SENSOR " <span class='fork'>Xerolux Fork</span></h3>\
-<small>ID: {id} ({macid})<br/>" INTL_FIRMWARE ": " SOFTWARE_VERSION_STR "/" INTL_LANG "&nbsp;(" __DATE__ ")</small>\
-</div></div><div class='content'><h4>{n}{t}</h4>";
+const char WEB_PAGE_HEADER_BODY[] PROGMEM =
+ "<h1>{n}{t}</h1><div class='meta'><span data-i='cpu'>ID {id}</span>"
+ "<span>" SOFTWARE_VERSION_STR "/" INTL_LANG "</span><small>{macid} · " __DATE__ "</small></div></div></section>"
+ "<div id='notice' role='status'></div>"
+ "<div class='tools'><a href='/status'>Status</a><a href='/config'>Konfiguration</a>"
+ "<a href='/firmware'>" INTL_FIRMWARE "</a><a href='/debug'>Debug</a></div>"
+ "<div class='content'>";
 
 const char BR_TAG[] PROGMEM = "<br/>";
 const char WEB_DIV_PANEL[] PROGMEM = "</div><div class='panel' id='panel{v}'>";
@@ -125,8 +72,8 @@ const char TABLE_TAG_OPEN[] PROGMEM = "<table>";
 const char TABLE_TAG_CLOSE_BR[] PROGMEM = "</table>";
 const char EMPTY_ROW[] PROGMEM = "<tr><td colspan='3'>&nbsp;</td></tr>";
 
-const char WEB_PAGE_FOOTER[] PROGMEM = "<a class='b' href='/'>" INTL_BACK_TO_HOME "</a>"
-		"</div><footer class='footer'><div>"
+const char WEB_PAGE_FOOTER[] PROGMEM = "</div><a class='home' href='/'>" INTL_BACK_TO_HOME "</a>"
+		"</main><footer class='footer'><div>"
 		"<a href='https://codefor.de/stuttgart/' target='_blank' rel='noreferrer'>"
 		"&copy; Open Knowledge Lab Stuttgart a.o. (Code for Germany)</a>&nbsp;&nbsp;("
                 "<a href='https://github.com/Xerolux/sensors-software/issues' target='_blank' rel='noreferrer'>" INTL_REPORT_ISSUE "</a>"

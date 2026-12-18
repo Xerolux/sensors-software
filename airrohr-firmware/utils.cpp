@@ -109,6 +109,23 @@ String add_sensor_type(const String& sensor_text) {
 	return s;
 }
 
+static String html_escape(const String& s) {
+	String r;
+	r.reserve(s.length() + 8);
+	for (unsigned int i = 0; i < s.length(); i++) {
+		const char c = s[i];
+		switch (c) {
+		case '&': r += F("&amp;"); break;
+		case '<': r += F("&lt;"); break;
+		case '>': r += F("&gt;"); break;
+		case '"': r += F("&quot;"); break;
+		case '\'': r += F("&#39;"); break;
+		default: r += c;
+		}
+	}
+	return r;
+}
+
 String wlan_ssid_to_table_row(const String& ssid, const String& encryption, int32_t rssi) {
 	String s = F(	"<tr>"
 					"<td>"
@@ -118,7 +135,7 @@ String wlan_ssid_to_table_row(const String& ssid, const String& encryption, int3
 					"{v}%"
 					"</td>"
 					"</tr>");
-	s.replace("{n}", ssid);
+	s.replace("{n}", html_escape(ssid)); // SSIDs come from anyone and end up in innerHTML
 	s.replace("{e}", encryption);
 	s.replace("{v}", String(calcWiFiSignalQuality(rssi)));
 	return s;

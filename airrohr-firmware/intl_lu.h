@@ -85,7 +85,7 @@ const char INTL_RESTART_DEVICE[] PROGMEM = "Apparat nei starten";
 const char INTL_DELETE_CONFIG[] PROGMEM = "Config.json läschen";
 const char INTL_RESTART_SENSOR[] PROGMEM = "Sensor nei starten";
 #define INTL_HOME "Iwwersiicht"
-#define INTL_BACK_TO_HOME "Zréck op d'Haaptsäit"
+#define INTL_BACK_TO_HOME "Zréck op d&#39;Haaptsäit"
 const char INTL_CURRENT_DATA[] PROGMEM = "Aktuell Wäerter";
 const char INTL_DEVICE_STATUS[] PROGMEM = "Apparat Status";
 #define INTL_ACTIVE_SENSORS_MAP "Kaart vun den aktive Sensoren (externen Link)"

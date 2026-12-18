@@ -1085,6 +1085,11 @@ static void readConfig(bool oldconfig = false)
 
 	if (!err)
 	{
+		if (oldconfig)
+		{
+			// config.json was missing or broken: restore the working config as the primary one
+			rewriteConfig = true;
+		}
 		for (unsigned e = 0; e < sizeof(configShape) / sizeof(configShape[0]); ++e)
 		{
 			ConfigShapeEntry c;
@@ -1460,6 +1465,7 @@ static String form_select_lang()
 				 "<option value='ES'>Español (ES)</option>"
 				 "<option value='FR'>Français (FR)</option>"
 				 "<option value='GR'>Ελληνικά (GR)</option>"
+				 "<option value='HR'>Hrvatski (HR)</option>"
 				 "<option value='IT'>Italiano (IT)</option>"
 				 "<option value='JP'>日本語 (JP)</option>"
 				 "<option value='LT'>Lietuvių kalba (LT)</option>"
@@ -1833,6 +1839,8 @@ static void webserver_config_send_body_get(String &page_content)
 	page_content = emptyString;
 }
 
+constexpr const unsigned long MIN_TIME_FOR_WIFI_CONFIG_MS = 60 * 1000; // shorter: the configuration portal closes right after opening it
+
 static void webserver_config_send_body_post(String &page_content)
 {
 	String masked_pwd;
@@ -1851,10 +1859,22 @@ static void webserver_config_send_body_post(String &page_content)
 		switch (c.cfg_type)
 		{
 		case Config_Type_UInt:
-			*(c.cfg_val.as_uint) = server_arg.toInt();
+			// ports end up in a 16 bit field, anything else is rejected
+			if (s_param.startsWith(F("port_")) && (server_arg.toInt() < 0 || server_arg.toInt() > 65535))
+			{
+				*(c.cfg_val.as_uint) = 0;
+			}
+			else
+			{
+				*(c.cfg_val.as_uint) = server_arg.toInt();
+			}
 			break;
 		case Config_Type_Time:
 			*(c.cfg_val.as_uint) = server_arg.toInt() * 1000;
+			if (s_param.equals(F("time_for_wifi_config")) && *(c.cfg_val.as_uint) < MIN_TIME_FOR_WIFI_CONFIG_MS)
+			{
+				*(c.cfg_val.as_uint) = MIN_TIME_FOR_WIFI_CONFIG_MS;
+			}
 			break;
 		case Config_Type_Bool:
 			*(c.cfg_val.as_bool) = (server_arg == "1");
@@ -1866,7 +1886,7 @@ static void webserver_config_send_body_post(String &page_content)
 		case Config_Type_Password:
 			if (server_arg.length())
 			{
-				server_arg.toCharArray(c.cfg_val.as_str, LEN_CFG_PASSWORD);
+				server_arg.toCharArray(c.cfg_val.as_str, c.cfg_len + 1);
 			}
 			break;
 		}
@@ -2402,6 +2422,10 @@ static void webserver_status()
  *****************************************************************/
 static void webserver_serial()
 {
+	if (!webserver_request_auth())
+	{
+		return;
+	}
 	String s(Debug.popLines());
 	server.send(s.length() ? 200 : 204, FPSTR(TXT_CONTENT_TYPE_TEXT_PLAIN), s);
 }
@@ -2751,7 +2775,7 @@ static void wifiConfig()
 {
 	debug_outln_info(F("Starting WiFiManager"));
 	debug_outln_info(F("AP ID: "), String(cfg::fs_ssid));
-	debug_outln_info(F("Password: "), String(cfg::fs_pwd));
+	debug_outln_info(F("Password: "), String(cfg::fs_pwd[0] ? F("set") : F("open")));
 
 	wificonfig_loop = true;
 
@@ -2952,6 +2976,10 @@ static void connectWifi()
 		//Arduino arg order is:  ip, dns, gateway, subnet.
 		//To allow compatibility, check first octet of 3rd arg. If 255, interpret as ESP order, otherwise Arduino order.
 		//Here ESP order is used
+		if (!addr_static_dns.fromString(cfg::static_dns))
+		{
+			addr_static_dns = addr_static_gateway; // empty DNS field: use the gateway as resolver
+		}
 		WiFi.config(addr_static_ip, addr_static_gateway, addr_static_subnet, addr_static_dns, addr_static_dns);
 	}
 #endif

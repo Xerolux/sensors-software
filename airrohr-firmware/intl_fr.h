@@ -85,7 +85,7 @@ const char INTL_RESTART_DEVICE[] PROGMEM = "Redémarrer l'appareil";
 const char INTL_DELETE_CONFIG[] PROGMEM = "Effacer le fichier config.json";
 const char INTL_RESTART_SENSOR[] PROGMEM = "Redémarrer le capteur";
 #define INTL_HOME "Aperçu"
-#define INTL_BACK_TO_HOME "Page d'accueil"
+#define INTL_BACK_TO_HOME "Page d&#39;accueil"
 const char INTL_CURRENT_DATA[] PROGMEM = "Données actuelles";
 const char INTL_DEVICE_STATUS[] PROGMEM = "Etat de l'appareil";
 #define INTL_ACTIVE_SENSORS_MAP "Carte des capteurs actifs (lien externe)"

@@ -8,7 +8,7 @@
  *	Texts should be as short as possible
  */
 
-#define INTL_LANG "";
+#define INTL_LANG ""
 #define INTL_PM_SENSOR ""
 const char INTL_CONFIGURATION[] PROGMEM = "";
 #define INTL_WIFI_SETTINGS ""

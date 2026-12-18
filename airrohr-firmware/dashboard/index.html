@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>airRohr · Xerolux Fork</title><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head>
+<body><header><div class="wrap bar">
+<div class="brand"><i data-i="wind"></i>airRohr <small>Xerolux Fork</small></div>
+<nav><a href="#overview" data-i="grid">Übersicht</a><a href="#data" data-i="chart">Messwerte</a><a href="#system" data-i="cpu">System</a></nav>
+<div class="actions"><button id="theme" data-i="moon" aria-label="Farbschema wechseln"></button><button data-i="settings" id="settings" aria-label="Einstellungen"></button></div></div></header>
+<main class="wrap"><noscript><a href="/?classic=1">Ohne JavaScript zur klassischen Ansicht</a></noscript><section class="hero"><canvas aria-hidden="true"></canvas><div class="intro">
+<button id="source"><span></span><b>Verbinde …</b><i data-i="down"></i></button>
+<h1>airRohr</h1><div class="meta"><span data-i="cpu" id="board">Sensor</span><span data-i="clock" id="stamp"></span></div></div></section>
+<div role="status" id="notice"></div>
+<div id="overview">
+<div class="row heading"><h2>Aktuelle Messwerte</h2><button class="plain" id="refresh" data-i="refresh">Aktualisieren</button></div>
+<div class="cards"></div>
+<div class="lower"><section class="panel plot"><div class="row"><h2>Messverlauf</h2><div class="ranges"><button>1 h</button><button>6 h</button><button class="on">24 h</button><button>7 T</button></div></div>
+<div class="row filters"><div id="legend"></div><label class="picker"><select aria-label="Diagramm" id="metric"><option>Feinstaub</option><option>Temperatur</option><option>Luftfeuchte</option></select><i data-i="down"></i></label></div>
+<div id="graph"></div></section>
+<section class="panel"><div class="row"><h2>Gerätestatus</h2><i data-i="cpu"></i></div><div id="status"></div><a class="detail" href="#system">Systemdetails</a></section></div></div>
+<section class="panel page" id="data" hidden><div class="row"><h2>Messwerte</h2><button class="plain" id="export" data-i="download">CSV-Export</button></div><div id="table"></div></section>
+<section class="panel page" id="system" hidden><h2>System</h2><div id="links"></div><div id="info"></div></section>
+<footer><a href="/?classic=1">Klassische Ansicht</a><a href="https://maps.sensor.community/" target="_blank" rel="noreferrer">Sensor.Community</a></footer>
+</main>
+<dialog><form><div class="row"><h2>Einstellungen</h2><button type="button" id="close" data-i="x" aria-label="Schließen"></button></div>
+<label>Stationsname<input name="station" maxlength="46" required></label>
+<label>Datenquelle<select name="mode"><option value="live">Dieser Sensor</option><option value="file">JSON importieren</option></select></label>
+<p>Der Verlauf wird bei geöffneter Ansicht für bis zu sieben Tage in diesem Browser gespeichert.</p>
+<div id="upload" hidden><label>data.json<input name="file" type="file" accept=".json,application/json"></label><p>Einzelmessung oder Liste im airRohr-Format. Importierte Daten bleiben bis zum Neuladen im Browser.</p></div>
+<p role="alert"></p><button class="save">Übernehmen</button></form></dialog></body></html>

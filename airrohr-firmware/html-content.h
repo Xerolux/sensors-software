@@ -45,49 +45,49 @@ const char WEB_PAGE_HEADER[] PROGMEM = "<!DOCTYPE html><html lang='" INTL_LANG "
 <title>{t} &ndash; Xerolux Fork</title>";
 
 const char WEB_PAGE_STATIC_CSS[] PROGMEM = "\
-:root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#2563eb;--accent-2:#1d4ed8;--accent-soft:#eff6ff;--danger:#dc2626;--danger-2:#b91c1c;--ok:#15803d;--head-a:#2563eb;--head-b:#1e40af;--shadow:0 1px 3px rgba(15,23,42,.08),0 4px 12px rgba(15,23,42,.06)}\
-@media (prefers-color-scheme: dark){:root{--bg:#0b1220;--surface:#151e31;--text:#e2e8f0;--muted:#94a3b8;--border:#273449;--accent:#60a5fa;--accent-2:#93c5fd;--accent-soft:#1e293b;--danger:#f87171;--danger-2:#fca5a5;--ok:#4ade80;--head-a:#1e3a8a;--head-b:#172554;--shadow:none}}\
+:root{--bg:#f4f7f7;--surface:white;--text:#142f32;--muted:#51696e;--border:#dae5e4;--accent:#007565;--accent-2:#00594e;--accent-soft:#e4f6ef;--danger:#be2436;--danger-2:#991b30;--ok:#15803d}\
+@media (prefers-color-scheme: dark){:root{--bg:#0b1220;--surface:#151e31;--text:#e2e8f0;--muted:#94a3b8;--border:#273449;--accent-soft:#1e293b;--danger:#f87171;--danger-2:#fca5a5;--ok:#4ade80;}}\
 *{box-sizing:border-box}\
-body{font-family:system-ui,-apple-system,\"Segoe UI\",Roboto,\"Helvetica Neue\",Arial,sans-serif;margin:0;background:var(--bg);color:var(--text);line-height:1.45}\
-.content{margin:0 auto;padding:16px;max-width:860px}\
+body{overflow-wrap:anywhere;font-family:system-ui,sans-serif;margin:0;background:var(--bg);color:var(--text);line-height:1.45}\
+.content{margin:0 auto;padding:16px;max-width:1060px}\
 h3,h4{margin:0 0 .6em}\
-h4{color:var(--muted);font-weight:600}\
-a{color:var(--accent)}\
-.canvas{display:flex;align-items:center;gap:16px;min-height:118px;margin-bottom:20px;padding:0 16px;background:linear-gradient(135deg,var(--head-a),var(--head-b));color:#fff}\
-.logo{display:inline-block;flex:0 0 auto}\
+h4{font-size:1.25rem}\
+a{color:var(--accent)}@media(prefers-color-scheme:dark){body a,body .wifi,body .b{color:#71dfcc}}\
+.canvas{display:flex;align-items:center;gap:14px;padding:18px max(16px,50% - 514px);background:#103f40;color:white}.logo img{width:64px;height:auto}\
+.logo{flex:none}\
 .canvas-text h3{margin:0;font-size:1.25rem}\
-.canvas-text small{font-weight:600;opacity:.9}\
-.fork{display:inline-block;margin-left:8px;padding:2px 10px;border:1px solid rgba(255,255,255,.75);border-radius:999px;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;vertical-align:middle}\
+.canvas-text small{font-weight:600}\
+.fork{display:inline-block;margin:4px;padding:2px 10px;border:1px solid rgba(255,255,255,.75);border-radius:999px;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;vertical-align:middle}\
 .fork-note{margin-top:6px}\
 table{border-collapse:collapse;width:100%;margin:0 0 12px}\
-td,th{padding:6px 8px;vertical-align:top;border-bottom:1px solid var(--border);text-align:left}\
+td,th{padding:10px 5px;vertical-align:top;border-bottom:1px solid var(--border);text-align:left}\
 th{color:var(--muted);font-weight:600}\
 .r{text-align:right}\
 .c{font-weight:600;margin:14px 0 6px}\
-input[type=text],input[type=password],input[type=number],select{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}\
-input[type=text]:focus,input[type=password]:focus,input[type=number]:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}\
+input:is([type=text],[type=password],[type=number]),select{width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}\
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}\
 input[type=checkbox]{margin:0 6px 0 0;vertical-align:middle}\
 .b{display:inline-block;padding:9px 15px;border:1px solid var(--accent);border-radius:10px;background:var(--accent-soft);color:var(--accent);text-decoration:none;font-weight:600}\
-.btn,.s_green,input[type=submit]{display:inline-block;width:auto;padding:12px 16px;border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer;text-align:center}\
+.btn,.s_green,input[type=submit]{display:inline-block;padding:12px 16px;border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer;text-align:center}\
 .btn:hover,.s_green:hover,input[type=submit]:hover{background:var(--accent-2)}\
 .btn[disabled]{opacity:.5;cursor:not-allowed}\
 .s_red{background:var(--danger)!important}\
 .s_red:hover{background:var(--danger-2)!important}\
-.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}\
-.tab{padding:8px 16px;display:inline-block;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);cursor:pointer}\
-.panels{min-height:200px;overflow:hidden;padding:16px;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:var(--shadow);margin-bottom:1em}\
-.radio{display:none}.panel{display:none}\
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}\
+.tab{text-align:center;flex:auto;padding:11px 15px;display:inline-block;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);cursor:pointer}\
+.panels{min-height:200px;padding:clamp(10px,2vw,24px);border:1px solid var(--border);border-radius:14px;background:var(--surface);margin-bottom:1em}\
+.radio{position:absolute;opacity:0;width:1px}.radio:focus-visible~ .tabs{outline:2px solid}.panel{display:none}\
 #r4:checked~.panels>#panel4,#r1:checked~.panels>#panel1,#r3:checked~.panels>#panel3,#r2:checked~.panels>#panel2{display:block}\
 #r4:checked~.tabs>#tab4,#r1:checked~.tabs>#tab1,#r3:checked~.tabs>#tab3,#r2:checked~.tabs>#tab2{background:var(--accent);border-color:var(--accent);color:#fff}\
 .wifi{display:inline;padding:5px;border:0;background:none;color:var(--accent);text-decoration:underline;font:inherit}\
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:16px}\
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:16px}\
 .tile{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow)}\
 .tile-label{display:block;color:var(--muted);font-size:.85rem}\
-.tile-value{display:block;font-size:1.6rem;font-weight:700}\
+.tile-value{font-variant-numeric:tabular-nums;display:block;font-size:1.6rem;font-weight:700}\
 .tile-value small{font-size:.85rem;font-weight:500;color:var(--muted);margin-left:4px}\
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}\
-.card{display:block;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);color:var(--text);text-decoration:none;font-weight:600}\
-.card:hover{border-color:var(--accent);color:var(--accent)}\
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(212px,1fr));gap:12px}\
+.card{display:block;padding:20px 16px;background:var(--surface);border:1px solid var(--border);border-radius:14px;color:var(--text);text-decoration:none;font-weight:600}\
+.card:is(:hover,:focus-visible){border-color:var(--accent);color:var(--accent)}\
 .card.danger{color:var(--danger)}\
 .card.fw{display:block;max-width:520px}\
 .note{color:var(--muted);font-size:.9rem;margin:0 0 12px}\
@@ -101,14 +101,14 @@ input[type=checkbox]{margin:0 6px 0 0;vertical-align:middle}\
 .result.ok{background:rgba(21,128,61,.12);color:var(--ok)}\
 .result.err{background:rgba(220,38,38,.12);color:var(--danger)}\
 .footer{padding:24px 16px;color:var(--muted);font-size:.9rem;text-align:center}\
-.footer a{color:var(--accent)}";
+input,select{max-width:100%}@media(max-width:600px){.content{padding:12px}.cards{grid-template-columns:1fr 1fr}.card{padding:15px 10px}.tab{padding:11px 7px}.panels{overflow-x:auto}td{font-size:.9rem}.logo img{width:46px}}";
 
 #define STATIC_PREFIX "/" INTL_LANG "_s1"
 
 const char WEB_PAGE_HEADER_HEAD[] PROGMEM = "<meta name='viewport' content='width=device-width, initial-scale=1'/>\
 <meta name='color-scheme' content='light dark'>\
-<meta name='theme-color' content='#2563eb' media='(prefers-color-scheme: light)'>\
-<meta name='theme-color' content='#0b1220' media='(prefers-color-scheme: dark)'>\
+<meta name='theme-color' content='#103f40' media='(prefers-color-scheme: light)'>\
+<meta name='theme-color' content='#103f40' media='(prefers-color-scheme: dark)'>\
 <link rel='stylesheet' href='" STATIC_PREFIX "?r=css&amp;v=" SOFTWARE_VERSION_STR "-" __TIME__ "'>\
 </head><body>\
 <div class='canvas'>\
@@ -125,8 +125,7 @@ const char TABLE_TAG_OPEN[] PROGMEM = "<table>";
 const char TABLE_TAG_CLOSE_BR[] PROGMEM = "</table>";
 const char EMPTY_ROW[] PROGMEM = "<tr><td colspan='3'>&nbsp;</td></tr>";
 
-const char WEB_PAGE_FOOTER[] PROGMEM = "<br/><br/>"
-                "<a class='b' href='/'>" INTL_BACK_TO_HOME "</a><br/><br/><br/>"
+const char WEB_PAGE_FOOTER[] PROGMEM = "<a class='b' href='/'>" INTL_BACK_TO_HOME "</a>"
 		"</div><footer class='footer'><div>"
 		"<a href='https://codefor.de/stuttgart/' target='_blank' rel='noreferrer'>"
 		"&copy; Open Knowledge Lab Stuttgart a.o. (Code for Germany)</a>&nbsp;&nbsp;("

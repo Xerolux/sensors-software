@@ -58,7 +58,7 @@
 #include <pgmspace.h>
 
 // increment on change
-#define SOFTWARE_VERSION_STR "NRZ-2026-136-B2"
+#define SOFTWARE_VERSION_STR "NRZ-2026-136-B3"
 String SOFTWARE_VERSION(SOFTWARE_VERSION_STR);
 
 /*****************************************************************
@@ -120,6 +120,7 @@ String SOFTWARE_VERSION(SOFTWARE_VERSION_STR);
 #include "defines.h"
 #include "ext_def.h"
 #include "html-content.h"
+#include "dashboard_gz.h"
 
 /******************************************************************
  * The variables inside the cfg namespace are persistent          *
@@ -1594,6 +1595,15 @@ static void webserver_root()
 			return;
 		}
 
+		// Keep the captive portal and the authenticated, no-JS UI available.
+		if (!wificonfig_loop && !server.hasArg(F("classic")))
+		{
+			server.sendHeader(F("Content-Encoding"), F("gzip"));
+			server.sendHeader(F("Cache-Control"), F("private, no-cache"));
+			server.send_P(200, TXT_CONTENT_TYPE_TEXT_HTML, DASHBOARD_GZ, sizeof(DASHBOARD_GZ) - 1);
+			return;
+		}
+
 		RESERVE_STRING(page_content, XLARGE_STR);
 		start_html_page(page_content, emptyString);
 		debug_outln_info(F("ws: root ..."));
@@ -2744,6 +2754,13 @@ static void webserver_data_json()
 	}
 	String s2 = F(", \"age\":\"");
 	s2 += String((long)((age + 500) / 1000));
+	if (server.hasArg(F("dashboard")))
+	{
+		s2 += F("\", \"measurement_count\":");
+		s2 += String(count_sends);
+		s2 += F(", \"device_id\":\"");
+		s2 += esp_chipid;
+	}
 	s2 += F("\", \"sensordatavalues\"");
 	s1.replace(F(", \"sensordatavalues\""), s2);
 	server.sendHeader(F("Access-Control-Allow-Origin"), F("*"));

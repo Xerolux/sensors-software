@@ -58,7 +58,7 @@
 #include <pgmspace.h>
 
 // increment on change
-#define SOFTWARE_VERSION_STR "NRZ-2026-136-B5"
+#define SOFTWARE_VERSION_STR "NRZ-2026-136-B6"
 String SOFTWARE_VERSION(SOFTWARE_VERSION_STR);
 
 /*****************************************************************
@@ -1118,6 +1118,7 @@ static void readConfig(bool oldconfig = false)
 		}
 		for (unsigned e = 0; e < sizeof(configShape) / sizeof(configShape[0]); ++e)
 		{
+			if (e == Config_debug) continue; // Runtime only, ignore saved debug levels.
 			ConfigShapeEntry c;
 			memcpy_P(&c, &configShape[e], sizeof(ConfigShapeEntry));
 			if (json[c.cfg_key()].isNull())
@@ -1139,11 +1140,6 @@ static void readConfig(bool oldconfig = false)
 				c.cfg_val.as_str[c.cfg_len] = '\0';
 				break;
 			};
-		}
-
-		if (cfg::debug > DEBUG_MIN_INFO)
-		{
-			serializeJsonPretty(json, Debug); Debug.print('\n');
 		}
 
 		String writtenVersion(json["SOFTWARE_VERSION"].as<const char *>());
@@ -1245,6 +1241,7 @@ static bool writeConfig()
 
 	for (unsigned e = 0; e < sizeof(configShape) / sizeof(configShape[0]); ++e)
 	{
+		if (e == Config_debug) continue; // Runtime only, ignore saved debug levels.
 		ConfigShapeEntry c;
 		memcpy_P(&c, &configShape[e], sizeof(ConfigShapeEntry));
 		switch (c.cfg_type)
@@ -1839,7 +1836,6 @@ static void webserver_config_send_body_get(String &page_content)
 
 	add_form_checkbox(Config_powersave, FPSTR(INTL_POWERSAVE));
 	page_content += FPSTR(TABLE_TAG_OPEN);
-	add_form_input(page_content, Config_debug, FPSTR(INTL_DEBUG_LEVEL), 1);
 	add_form_input(page_content, Config_sending_intervall_ms, FPSTR(INTL_MEASUREMENT_INTERVAL), 5);
 	add_form_input(page_content, Config_time_for_wifi_config, FPSTR(INTL_DURATION_ROUTER_MODE), 5);
 	add_form_input(page_content, Config_ntp_server, F("NTP Server"), LEN_NTP_SERVER - 1);
@@ -1974,6 +1970,7 @@ static void webserver_config_send_body_post(String &page_content)
 
 	for (unsigned e = 0; e < sizeof(configShape) / sizeof(configShape[0]); ++e)
 	{
+		if (e == Config_debug) continue; // Runtime only, ignore saved debug levels.
 		ConfigShapeEntry c;
 		memcpy_P(&c, &configShape[e], sizeof(ConfigShapeEntry));
 		const String s_param(c.cfg_key());
@@ -2588,68 +2585,42 @@ static void webserver_debug_level()
 		return;
 	}
 
-	RESERVE_STRING(page_content, LARGE_STR);
-	start_html_page(page_content, FPSTR(INTL_DEBUG_LEVEL));
-
-	if (server.hasArg("lvl"))
+	if (server.method() == HTTP_POST && server.hasArg("lvl"))
 	{
-		debug_outln_info(F("ws: debug level ..."));
-
-		const int lvl = server.arg("lvl").toInt();
-		if (lvl >= 0 && lvl <= 5)
+		const String level = server.arg("lvl");
+		if (level.length() == 1 && level[0] >= '0' && level[0] <= '5')
 		{
-			cfg::debug = lvl;
-			page_content += F("<h3>");
-			page_content += FPSTR(INTL_DEBUG_SETTING_TO);
-			page_content += ' ';
-
-			const __FlashStringHelper *lvlText;
-			switch (lvl)
-			{
-			case DEBUG_ERROR:
-				lvlText = F(INTL_ERROR);
-				break;
-			case DEBUG_WARNING:
-				lvlText = F(INTL_WARNING);
-				break;
-			case DEBUG_MIN_INFO:
-				lvlText = F(INTL_MIN_INFO);
-				break;
-			case DEBUG_MED_INFO:
-				lvlText = F(INTL_MED_INFO);
-				break;
-			case DEBUG_MAX_INFO:
-				lvlText = F(INTL_MAX_INFO);
-				break;
-			default:
-				lvlText = F(INTL_NONE);
-			}
-
-			page_content += lvlText;
-			page_content += F(".</h3>");
+			cfg::debug = level[0] - '0';
 		}
+		server.sendHeader(F("Location"), F("/debug"));
+		server.send(303, FPSTR(TXT_CONTENT_TYPE_TEXT_PLAIN), emptyString);
+		return;
 	}
 
-	page_content += F("<br/><pre id='slog' class='panels'>");
-	page_content += Debug.popLines();
-	page_content += F("</pre>");
-	page_content += F("<script>"
-					  "function slog_update() {"
-					  "if(document.hidden)return;fetch('/serial').then(r => r.text()).then((r) => {"
-					  "var l=document.getElementById('slog');l.textContent=(l.textContent+r).slice(-32768);l.scrollTop=l.scrollHeight;}).catch(err => console.log(err));};"
-					  "setInterval(slog_update, 3000);"
-					  "</script>");
-	page_content += F("<h4>");
-	page_content += FPSTR(INTL_DEBUG_SETTING_TO);
-	page_content += F("</h4>"
-					  "<table class='levels'>"
-					  "<tr><td style='width:25%;'><a class='b' href='/debug?lvl=0'>" INTL_NONE "</a></td>"
-					  "<td style='width:25%;'><a class='b' href='/debug?lvl=1'>" INTL_ERROR "</a></td>"
-					  "<td style='width:25%;'><a class='b' href='/debug?lvl=3'>" INTL_MIN_INFO "</a></td>"
-					  "<td style='width:25%;'><a class='b' href='/debug?lvl=5'>" INTL_MAX_INFO "</a></td>"
-					  "</tr><tr>"
-					  "</tr>"
-					  "</table>");
+	RESERVE_STRING(page_content, LARGE_STR);
+	start_html_page(page_content, FPSTR(INTL_DEBUG_LEVEL));
+	page_content += F("<h3>Debug ");
+	page_content += cfg::debug ? String(cfg::debug) : String(F("aus"));
+	page_content += F("</h3><p class='note'>Nach jedem Neustart ist Debug ausgeschaltet.</p>"
+		"<form class='levels' action='/debug' method='POST'>");
+	auto level_button = [&page_content](unsigned level, const __FlashStringHelper* label) {
+		page_content += F("<button class='b' name='lvl' value='");
+		page_content += String(level);
+		page_content += cfg::debug == level ? F("' aria-pressed='true'>") : F("' aria-pressed='false'>");
+		page_content += label;
+		page_content += F("</button>");
+	};
+	level_button(0, F("Aus"));
+	level_button(1, F(INTL_ERROR));
+	level_button(2, F(INTL_WARNING));
+	level_button(3, F(INTL_MIN_INFO));
+	level_button(4, F(INTL_MED_INFO));
+	level_button(5, F(INTL_MAX_INFO));
+	page_content += F("</form>");
+	if (cfg::debug)
+	{
+		page_content += F("<pre id='slog' class='panels'></pre>");
+	}
 
 	end_html_page(page_content);
 }
@@ -4831,7 +4802,7 @@ static void fetchSensorIPS(String &s)
 			// 	serialIPS.read();				
 			// }
 
-		 Debug.println(serial_data);
+		 debug_outln(serial_data, DEBUG_MAX_INFO);
 
 // 		if(serial_data.length()>240){
 
@@ -6391,7 +6362,7 @@ if (cfg::npm_read)
 #if defined(ESP32)
 		serialNPM.begin(115200, SERIAL_8E1, PM_SERIAL_RX, PM_SERIAL_TX);
 #endif
-		Debug.println("Read Next PM... serialNPM 115200 8E1");
+		debug_outln_info(F("Read Next PM... serialNPM 115200 8E1"));
 		serialNPM.setTimeout(400);
 	}
 else if (cfg::ips_read)
@@ -6404,7 +6375,7 @@ else if (cfg::ips_read)
 #if defined(ESP32)
 		serialIPS.begin(115200, SERIAL_8N1, PM_SERIAL_RX, PM_SERIAL_TX);
 #endif
-		Debug.println("Read IPS... serialIPS 115200 8N1"); //will be set to 9600 8N1 afterwards
+		debug_outln_info(F("Read IPS... serialIPS 115200 8N1")); //will be set to 9600 8N1 afterwards
 		serialIPS.setTimeout(900); //Which timeout?
 	}
 	else
@@ -6417,7 +6388,7 @@ else if (cfg::ips_read)
 #if defined(ESP32)
 		serialSDS.begin(9600, SERIAL_8N1, PM_SERIAL_RX, PM_SERIAL_TX);
 #endif
-		Debug.println("No Next PM... serialSDS 9600 8N1");
+		debug_outln_info(F("No Next PM... serialSDS 9600 8N1"));
 		serialSDS.setTimeout((4 * 12 * 1000) / 9600);
 	}
 

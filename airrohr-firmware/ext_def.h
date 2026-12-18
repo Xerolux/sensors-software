@@ -334,5 +334,5 @@ static const char MEASUREMENT_NAME_INFLUX[] PROGMEM = "feinstaub";
 // Show device info on displays
 #define DISPLAY_DEVICE_INFO 1
 
-// Set debug level for serial output?
-#define DEBUG 3
+// Logging is opt-in for the current boot only.
+#define DEBUG 0

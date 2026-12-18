@@ -6,7 +6,7 @@ main.wrap{padding-bottom:18px}
 h1{font-size:clamp(1.7rem,3vw,2.4rem)}
 .meta{flex-wrap:wrap}
 .meta small{color:inherit}
-.tools,.tabs,.levels tr{display:flex;flex-wrap:wrap;gap:8px}
+.tools,.tabs,.levels{display:flex;flex-wrap:wrap;gap:8px}
 .tools{margin:20px 0}
 .tools a,.b,.tab,.home{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 17px;border-radius:11px;color:var(--muted);background:var(--card);border:1px solid var(--line);font-size:.92rem;font-weight:600;cursor:pointer}
 .tools a:hover,.tab:hover,.b,.home{color:var(--accent);background:var(--soft)}
@@ -73,8 +73,7 @@ input.s_red[type=submit]{background:#b6293c!important}
 .result:not(:empty){padding:14px;background:var(--soft);color:var(--accent);margin-top:14px;border-radius:10px}
 .result.err{color:#aa142a;background:#ffe4e5}
 #slog{height:clamp(190px,42vh,520px);overflow:auto;white-space:pre-wrap;background:#10292e;color:#b1fae0;font: .9rem/1.6 Consolas,monospace;padding:18px;margin:0 0 20px}
-.levels td{flex:1;padding:0}
-.levels a{width:100%;text-align:center}
+.levels{margin:18px 0}.levels button{flex:1}.levels [aria-pressed=true]{color:white;background:#007565}
 @media(max-width:950px){nav{margin:0;gap:18px}.brand small{display:none}.intro{background:linear-gradient(95deg,#def5ec 20%,#def5ece0 45%,transparent)}}
 @media(max-width:700px){
  .bar{flex-wrap:wrap;height:auto;padding-top:10px;gap:4px}nav{order:3;width:100%;justify-content:space-between;gap:0}nav a{height:46px;font-size:.85rem;gap:5px}nav svg{width:16px}
@@ -82,8 +81,8 @@ input.s_red[type=submit]{background:#b6293c!important}
  h1{font-size:1.55rem;margin:5px 0 10px}.meta{font-size:.82rem;gap:8px}.meta small{display:none}
  .tools{display:grid;grid-template-columns:repeat(2,1fr);margin:14px 0}
  .tools a,.tab,.b{font-size:.875rem;padding:10px 7px}
- .tabs,.levels tr{display:grid;grid-template-columns:1fr 1fr;gap:4px}
- .levels td{width:auto!important}
+ .tabs,.levels{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+ 
  .panel tr,.panel td,.panel td:first-child{display:block;width:100%!important;padding:4px 0}
  .panel td:first-child{font-size:.9rem}
  .panel tr{margin-bottom:8px}

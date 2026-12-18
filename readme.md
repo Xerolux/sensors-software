@@ -29,11 +29,12 @@ being entered again on the configuration page. `tools/make_config.py` writes it 
 ```
 cd airrohr-firmware
 python tools/make_config.py C:/sensor/settings.txt
-pio run -e nodemcuv2 -t uploadfs
 pio run -e nodemcuv2 -t upload
+pio run -e nodemcuv2 -t uploadfs
 ```
 
-`uploadfs` writes the file system with `data/config.json` to 0x300000, `upload` the loader and the firmware to 0x0.
+`upload` writes the loader and the firmware to 0x0, `uploadfs` the file system with `data/config.json` to 0x300000.
+Flash the firmware first, so the previous firmware does not run with a half overwritten file system in between.
 Both directories contain passwords and do not belong into the repository, `data/` is ignored by git.
 Flash tools which take a single file and an offset of 0x0 (e.g. NodeMCU PyFlasher) need both in one image: build the
 file system image with `pio run -e nodemcuv2 -t buildfs` and join it with

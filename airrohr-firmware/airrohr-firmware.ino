@@ -115,6 +115,7 @@ String SOFTWARE_VERSION(SOFTWARE_VERSION_STR);
 #include "./intl.h"
 
 #include "./utils.h"
+#include "./sds_watchdog.h"
 #include "defines.h"
 #include "ext_def.h"
 #include "html-content.h"
@@ -403,6 +404,14 @@ unsigned long min_micro = 1000000000;
 unsigned long max_micro = 0;
 
 bool is_SDS_running = true;
+
+static SdsWatchdog sdsWatchdog; // SDS011 watchdog: cycles without data, soft recoveries
+static unsigned long sds_start_ms = 0; // time of the last start command
+static uint8_t sds_start_retries = 0;  // repeated starts in the current reading window
+static bool sds_got_frame = false;     // valid frame received since the last start
+constexpr const unsigned long SDS_START_TIMEOUT_MS = 2000; // no frame after this time: repeat the start
+constexpr const uint8_t SDS_START_MAX_RETRIES = 5;         // per reading window
+
 enum
 {
 	SDS_REPLY_HDR = 10,
@@ -1962,8 +1971,30 @@ static void webserver_config()
 	}
 }
 
+/*****************************************************************
+ * stop the particle sensors, e.g. before a restart              *
+ ****************************************************************/
+static void stopParticleSensors()
+{
+	if (cfg::sds_read && is_SDS_running)
+	{
+		is_SDS_running = SDS_cmd(PmSensorCmd::Stop);
+	}
+	if (cfg::pms_read && is_PMS_running)
+	{
+		is_PMS_running = PMS_cmd(PmSensorCmd::Stop);
+	}
+	if (cfg::hpm_read && is_HPM_running)
+	{
+		is_HPM_running = HPM_cmd(PmSensorCmd::Stop);
+	}
+}
+
 static void sensor_restart()
 {
+	// a running particle sensor may crash when the NodeMCU reboots
+	stopParticleSensors();
+	delay(1000);
 #if defined(ESP8266)
 	WiFi.disconnect();
 	WiFi.mode(WIFI_OFF);
@@ -2410,6 +2441,8 @@ static void webserver_status()
 	if (cfg::sds_read)
 	{
 		add_table_row_from_value(page_content, FPSTR(SENSORS_SDS011), String(SDS_error_count));
+		add_table_row_from_value(page_content, FPSTR(SENSORS_SDS011), sdsWatchdog.ok() ? String(F("OK")) : String(F("NO DATA (")) + sdsWatchdog.failCycles + ')');
+		add_table_row_from_value(page_content, F("SDS011 recoveries"), String(sdsWatchdog.softRecoveries));
 	}
 	if (cfg::npm_read)
 	{
@@ -3771,6 +3804,19 @@ static void fetchSensorSDS(String &s)
 		{
 			is_SDS_running = SDS_cmd(PmSensorCmd::Start);
 			SDS_waiting_for = SDS_REPLY_HDR;
+			sds_start_ms = act_milli;
+			sds_start_retries = 0;
+			sds_got_frame = false;
+		}
+		else if (!sds_got_frame && sds_start_retries < SDS_START_MAX_RETRIES && msSince(sds_start_ms) > SDS_START_TIMEOUT_MS)
+		{
+			// no valid frame after the start command: fan or laser did not start, repeat the start sequence
+			++sds_start_retries;
+			sds_start_ms = act_milli;
+			SDS_waiting_for = SDS_REPLY_HDR;
+			SDS_cmd(PmSensorCmd::ContinuousMode);
+			SDS_cmd(PmSensorCmd::Start);
+			debug_outln_info(F("SDS011: no data after start, repeating start ("), String(sds_start_retries) + ')');
 		}
 
 		while (serialSDS.available() >= SDS_waiting_for)
@@ -3788,6 +3834,7 @@ static void fetchSensorSDS(String &s)
 				debug_outln_verbose(FPSTR(DBG_TXT_START_READING), FPSTR(SENSORS_SDS011));
 				if (serialSDS.readBytes(data, sizeof(data)) == sizeof(data) && SDS_checksum_valid(data))
 				{
+					sds_got_frame = true;
 					uint32_t pm25_serial = data[0] | (data[1] << 8);
 					uint32_t pm10_serial = data[2] | (data[3] << 8);
 
@@ -3810,6 +3857,7 @@ static void fetchSensorSDS(String &s)
 	}
 	if (send_now)
 	{
+		const bool got_values = sds_val_count > 0;
 		last_value_SDS_P1 = -1;
 		last_value_SDS_P2 = -1;
 		if (sds_val_count > 2)
@@ -3849,7 +3897,43 @@ static void fetchSensorSDS(String &s)
 				is_SDS_running = SDS_cmd(PmSensorCmd::Stop);
 			}
 		}
+		sds_start_retries = 0;
+		sds_got_frame = false;
+		sds_start_ms = act_milli;
+		if (sdsWatchdog.cycleFinished(got_values))
+		{
+			sdsSoftRecovery();
+		}
 	}
+}
+
+/*****************************************************************
+ * SDS011 soft recovery: fresh serial port and start sequence    *
+ * Fixes problems on the NodeMCU side (lost initialisation, hung *
+ * SoftwareSerial). A crashed sensor needs a power cycle.        *
+ ****************************************************************/
+static void sdsSoftRecovery()
+{
+	debug_outln_info(F("SDS011: no data for "), String(sdsWatchdog.failCycles) + F(" cycles, soft recovery"));
+	while (serialSDS.available())
+	{
+		serialSDS.read();
+	}
+	serialSDS.end();
+#if defined(ESP8266)
+	serialSDS.begin(9600, SWSERIAL_8N1, PM_SERIAL_RX, PM_SERIAL_TX);
+	serialSDS.enableIntTx(true);
+#else
+	serialSDS.begin(9600, SERIAL_8N1, PM_SERIAL_RX, PM_SERIAL_TX);
+#endif
+	serialSDS.setTimeout((4 * 12 * 1000) / 9600);
+	SDS_waiting_for = SDS_REPLY_HDR;
+	is_SDS_running = true;
+	sds_got_frame = false;
+	sds_start_retries = 0;
+	sds_start_ms = act_milli;
+	SDS_cmd(PmSensorCmd::ContinuousMode);
+	SDS_cmd(PmSensorCmd::Start);
 }
 
 /*****************************************************************

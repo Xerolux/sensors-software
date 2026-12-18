@@ -1,68 +1,93 @@
-firmware master branch: [![Build Status](https://github.com/opendata-stuttgart/sensors-software/actions/workflows/airohr-firmware.yml/badge.svg?branch=master)](https://github.com/opendata-stuttgart/sensors-software/actions/workflows/airohr-firmware.yml?query=branch%3Amaster)  
-firmware beta branch: [![Build Status](https://github.com/opendata-stuttgart/sensors-software/actions/workflows/airohr-firmware.yml/badge.svg?branch=beta)](https://github.com/opendata-stuttgart/sensors-software/actions/workflows/airohr-firmware.yml?query=branch%3Abeta)
+# airRohr · Xerolux Fork
 
-# Software for Sensor.Community / Luftdaten.Info Sensor
+[![Firmware CI](https://github.com/Xerolux/sensors-software/actions/workflows/airohr-firmware.yml/badge.svg?branch=master)](https://github.com/Xerolux/sensors-software/actions/workflows/airohr-firmware.yml) · [Firmware herunterladen](https://github.com/Xerolux/sensors-software/releases/tag/NRZ-2026-136-B6) · [Changelog](CHANGELOG.md) · [Hardware und Pinbelegung](airrohr-firmware/Readme.md)
 
-## airrohr-firmware
+Der Xerolux-Fork der [Sensor.Community-Firmware](https://github.com/opendata-stuttgart/sensors-software) zeigt die Luftqualität direkt im Browser. Der ESP8266 liefert Oberfläche, Symbole und Diagramme aus seinem Flash. Für die Anzeige genügt eine Verbindung zum Sensor im eigenen WLAN.
 
-The maintained main firmware for the Sensor.Community / Luftdaten.Info Sensor. 
+![Dashboard mit aktuellen Messwerten, Verlauf und Gerätestatus](docs/screenshots/overview.png)
 
-### Xerolux fork
+*Live-Aufnahmen von einem ESP8266 mit SDS011 und BME280. Gerätekennung und Netzwerkadresse sind ausgeblendet.*
 
-This fork is based on the upstream firmware with these changes (details in `airrohr-firmware/Versions.md`):
+## Vom Messwert zum Verlauf
 
-* Firmware update from the browser (`/firmware`) instead of the automatic sensor.community update.
-  The update needs the flash layout 4 MB flash / 1 MB file system (`eagle.flash.4m1m.ld`), so this fork has to be
-  flashed **once over USB**. Its configuration can be shipped with this flash, see below. Later updates are
-  uploaded in the browser.
-* SDS011 watchdog: missing values are detected, the sensor is started again, the serial port is recovered.
-* Working MQTT / Home Assistant discovery, BME280 plausibility check, modern web interface with automatic dark mode.
+<img src="docs/screenshots/mobile.png" width="270" align="right" alt="Mobile Ansicht des Dashboards im Dunkelmodus">
 
-The `airrohr-update-loader` below belongs to the removed community update and is not used by this fork.
+Die Adresse des Sensors im Browser öffnen. Auf dem Smartphone stehen die Messkarten in zwei Spalten. Auf dem Desktop stehen alle fünf nebeneinander. Eine Karte öffnet den passenden Verlauf für eine Stunde, sechs Stunden, einen Tag oder eine Woche.
 
-#### Flash over USB with the configuration
+| Seite | Funktion |
+| --- | --- |
+| [Übersicht](#vom-messwert-zum-verlauf) · `/` | PM2,5, PM10, Temperatur, relative Feuchte, Luftdruck und Gerätestatus |
+| `/values` | Zusätzlich alle Sensorgruppen mit Einheiten, Taupunkt, Luftdruck auf Meereshöhe und WLAN-Qualität, soweit verfügbar |
+| `/#data` | Messwerttabelle und CSV-Export. Die Tabelle zeigt maximal 300 Messungen, der Export enthält den gesamten lokalen Verlauf. |
+| `/config` | WLAN, weitere Einstellungen, Sensoren und APIs |
+| `/status` | Firmware, Laufzeit, Speicher, WLAN und Sensordiagnose |
+| `/firmware` | Deutsche BIN-Datei auswählen, hochladen und Neustart abwarten |
+| `/debug` | Protokollierung für die aktuelle Laufzeit aktivieren oder ausschalten |
+| `/data.json` und `/metrics` | Messwerte und Metriken für andere Anwendungen |
 
-The configuration is a file of the firmware's file system, so it can be shipped with the USB flash instead of
-being entered again on the configuration page. `tools/make_config.py` writes it from a settings file with one
-`key = value` per line (keys as on the configuration page, switches as an/aus or true/false, times in seconds).
+**Wo bleibt der Verlauf?** Ein sichtbarer Dashboard-Tab fragt den Sensor regelmäßig ab. Der Browser speichert pro Sensor höchstens sieben Tage und maximal 10.080 Messpunkte. Bei jeder neuen Messung entfernt er ältere Einträge. Doppelte Messungen werden übersprungen. Ein geschlossener Tab zeichnet keine neuen Daten auf. Andere Browser haben einen eigenen Verlauf. Beim Löschen der Websitedaten geht dieser Verlauf verloren. Die Firmware legt dafür keine Dateien auf dem ESP an.
 
+Über das Zahnrad lassen sich Stationsname und Datenquelle wählen. Eine importierte JSON-Datei dient der vorübergehenden Ansicht. Nach dem Neuladen erscheinen wieder die Messwerte des Geräts. Für die klassische Darstellung ohne Dashboard steht `/values?classic=1` bereit.
+
+<br clear="all">
+
+## Konfiguration und Diagnose
+
+![Sensoren im Konfigurationsreiter auswählen](docs/screenshots/config.png)
+
+**Debug ist nach jedem Neustart aus.** Frühere gespeicherte Debug-Stufen werden ignoriert. Für die Fehlersuche eine Stufe unter `/debug` wählen. Bei ausgeschaltetem Debug fragt die Seite keine seriellen Daten ab. Bei aktiver Ausgabe zeigt der Browser höchstens die letzten 32.768 Zeichen und pausiert die Abfrage im Hintergrund.
+
+![Debug-Seite im Dunkelmodus mit ausgeschalteter Protokollierung](docs/screenshots/debug.png)
+
+## Installation auf dem ESP8266
+
+### Bereits auf diesem Fork mit 4 MB Flash und 1 MB SPIFFS
+
+1. [latest_de.bin herunterladen](https://github.com/Xerolux/sensors-software/releases/download/NRZ-2026-136-B6/latest_de.bin).
+2. Im Gerät unter **System → Firmware** die Datei auswählen und **Firmware hochladen** drücken. Während des Updates die Stromversorgung aufrechterhalten.
+3. Nach dem Neustart unter **Status** die Version `NRZ-2026-136-B6/DE` prüfen. Die erste Messung erscheint nach dem eingestellten Messintervall.
+
+Das Dashboard ist in der BIN-Datei enthalten. Für ein normales Update ist kein separater Dateisystem-Upload nötig. Updates werden bewusst im Browser gestartet. Der automatische Updater von Sensor.Community ist in diesem Fork entfernt.
+
+### Erstinstallation oder Wechsel von der Community-Firmware
+
+Der Fork verwendet `eagle.flash.4m1m.ld`. Vor dem Wechsel die eigenen Einstellungen sichern. Bei einem anderen Flash-Layout zuerst einmal über USB installieren. Die folgenden Befehle setzen PlatformIO voraus.
+
+```sh
+cd airrohr-firmware
+pio run -e nodemcuv2
+pio run -e nodemcuv2 -t upload
 ```
+
+Danach WLAN über den Konfigurationszugang des Sensors einrichten. Für den englischen Firmware-Build lautet die Umgebung `nodemcuv2_en`. Die neuen Dashboard-Texte sind deutsch. Informationen zu weiteren Boards und Sensoren stehen in der [Firmware-Dokumentation](airrohr-firmware/Readme.md).
+
+<details>
+<summary>Optional eine eigene Konfiguration per USB übertragen</summary>
+
+Die Einstellungsdatei außerhalb des Repositorys ablegen. Pro Zeile einen Eintrag im Format `key = value` verwenden. Schalter akzeptieren beispielsweise `an` und `aus`, Zeitangaben erfolgen in Sekunden. Das Werkzeug [make_config.py](airrohr-firmware/tools/make_config.py) erzeugt daraus `data/config.json`. Beide Dateien können Passwörter enthalten und gehören nicht in Git oder öffentliche Firmware-Downloads.
+
+```sh
 cd airrohr-firmware
 python tools/make_config.py C:/sensor/settings.txt
 pio run -e nodemcuv2 -t upload
 pio run -e nodemcuv2 -t uploadfs
 ```
 
-`upload` writes the loader and the firmware to 0x0, `uploadfs` the file system with `data/config.json` to 0x300000.
-Flash the firmware first, so the previous firmware does not run with a half overwritten file system in between.
-Both directories contain passwords and do not belong into the repository, `data/` is ignored by git.
-Flash tools which take a single file and an offset of 0x0 (e.g. NodeMCU PyFlasher) need both in one image: build the
-file system image with `pio run -e nodemcuv2 -t buildfs` and join it with
-`python tools/merge_flash_image.py .pio/build/nodemcuv2/firmware.bin .pio/build/nodemcuv2/spiffs.bin full.bin`.
-Do not erase the whole flash before, its last 16 KB hold the WiFi calibration data.
+Zuerst die Firmware ab Adresse `0x0`, danach das Dateisystem ab `0x300000` schreiben. `uploadfs` ersetzt das vorhandene Dateisystem. Für Werkzeuge, die nur ein kombiniertes Abbild annehmen, im Firmware-Verzeichnis ausführen.
 
-## airrohr-update-loader
+```sh
+pio run -e nodemcuv2 -t buildfs
+python tools/merge_flash_image.py .pio/build/nodemcuv2/firmware.bin .pio/build/nodemcuv2/spiffs.bin full.bin
+```
 
-A transitional firmware which will look for a firmware file
-stored on SPIFFS to replace itself with for next reboot
-or do an endless loop of panic LED blinking if this fails.
+Das kombinierte Abbild ist für USB vorgesehen. Den gesamten Flash nicht vorab löschen, da die letzten 16 KB WLAN-Kalibrierungsdaten enthalten.
 
-This allows to do an Over-the-air (OTA) procedure on setups
-that have a 1M/3M split layout (rather the more modern 2M/2M)
-for firmwares larger than 512k (up to ~ 740k).
+</details>
 
-# Directories 
+## Entwicklung
 
-* BeginnersGuide	Beginners guide to ESP programming with Arduino code
-* airrohr-....          currently used versions (2017-05-23+)
-* airrohr-update-...	currently used for OTA (2019-08-30+)
-* apiclients	clients for the dusti API and other APIs
-* arduino	native arduino code
-* esp8266-lua	nodemcu firmware code, lua scripts (not maintained after change to arduino)
-* esp8266-arduino	programming esp8266 with arduino code/IDE
-* r-scripts	sensor data analysis with R
-* schematics	frizzing schematics (not updated, 2016-03-01)
+- [Firmware](airrohr-firmware/) und [Dashboard-Quellen](airrohr-firmware/dashboard/) · [Build-Skript](airrohr-firmware/tools/build_dashboard.py) für gzip-komprimierte Ressourcen
+- [Versionshistorie](airrohr-firmware/Versions.md) · [Mitwirken](airrohr-firmware/Contributing.md) · [Lizenz](airrohr-firmware/LICENSE.md)
+- [API-Clients](apiclients/) · [Home Assistant](homeassistant/) · [Schaltpläne](schematics/) · [Einstieg](BeginnersGuide/)
 
-# Development
-
-The development is done in the beta branch.
+Der historische [Update-Loader](airrohr-update-loader/) bleibt zur Referenz erhalten. Die aktuelle Firmware nutzt den eigenen Browser-Upload. Dieser Fork ist ein eigenständiges Projekt von Xerolux auf Basis der Arbeit von Sensor.Community und dem Open Knowledge Lab Stuttgart.

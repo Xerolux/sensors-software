@@ -1,3 +1,9 @@
+NRZ-2026-136-B6 (Xerolux fork, 2026-12-18)
+* Responsive dashboard on / and /values, browser-local 7-day history capped at 10,080 samples, charts, CSV export and JSON import.
+* Unified responsive device pages and shared theme. Dashboard assets compressed by PlatformIO and served from flash.
+* Debug off on every boot, temporary levels via POST, no polling when disabled, bounded log view.
+* See [CHANGELOG.md](../CHANGELOG.md) for the comparison with Sensor.Community and migration notes.
+
 NRZ-2026-136-B2 (Xerolux fork)
 * Firmware update from the browser (/firmware) instead of the sensor.community auto update.
   Requires flashing once via USB (new flash layout 4M flash / 1M file system); the configuration can be shipped

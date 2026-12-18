@@ -13,11 +13,32 @@ This fork is based on the upstream firmware with these changes (details in `airr
 
 * Firmware update from the browser (`/firmware`) instead of the automatic sensor.community update.
   The update needs the flash layout 4 MB flash / 1 MB file system (`eagle.flash.4m1m.ld`), so this fork has to be
-  flashed **once over USB** and the configuration has to be entered again. Later updates are uploaded in the browser.
+  flashed **once over USB**. Its configuration can be shipped with this flash, see below. Later updates are
+  uploaded in the browser.
 * SDS011 watchdog: missing values are detected, the sensor is started again, the serial port is recovered.
 * Working MQTT / Home Assistant discovery, BME280 plausibility check, modern web interface with automatic dark mode.
 
 The `airrohr-update-loader` below belongs to the removed community update and is not used by this fork.
+
+#### Flash over USB with the configuration
+
+The configuration is a file of the firmware's file system, so it can be shipped with the USB flash instead of
+being entered again on the configuration page. `tools/make_config.py` writes it from a settings file with one
+`key = value` per line (keys as on the configuration page, switches as an/aus or true/false, times in seconds).
+
+```
+cd airrohr-firmware
+python tools/make_config.py C:/sensor/settings.txt
+pio run -e nodemcuv2 -t uploadfs
+pio run -e nodemcuv2 -t upload
+```
+
+`uploadfs` writes the file system with `data/config.json` to 0x300000, `upload` the loader and the firmware to 0x0.
+Both directories contain passwords and do not belong into the repository, `data/` is ignored by git.
+Flash tools which take a single file and an offset of 0x0 (e.g. NodeMCU PyFlasher) need both in one image: build the
+file system image with `pio run -e nodemcuv2 -t buildfs` and join it with
+`python tools/merge_flash_image.py .pio/build/nodemcuv2/firmware.bin .pio/build/nodemcuv2/spiffs.bin full.bin`.
+Do not erase the whole flash before, its last 16 KB hold the WiFi calibration data.
 
 ## airrohr-update-loader
 

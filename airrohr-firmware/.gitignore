@@ -9,6 +9,8 @@ library.json
 TinyGPS++.cpp
 TinyGPS++.h
 *.ino.orig
+# file system of the sensor, holds the configuration with its passwords
+data/
 builds/
 !builds/readme.md
 .clang_complete

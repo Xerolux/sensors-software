@@ -1,6 +1,8 @@
 NRZ-2026-136-B2 (Xerolux fork)
 * Firmware update from the browser (/firmware) instead of the sensor.community auto update.
-  Requires flashing once via USB (new flash layout 4M flash / 1M file system) and entering the configuration again.
+  Requires flashing once via USB (new flash layout 4M flash / 1M file system); the configuration can be shipped
+  with this flash (tools/make_config.py, see readme).
+* Every upload authenticates on its own, uploads which are no complete firmware image are rejected.
 * SDS011 watchdog: detection of missing values, repeated start, soft recovery of the serial port,
   status on /status and via MQTT (sds_ok)
 * BME280: disturbed I2C transfers no longer produce bogus values, re-initialisation after repeated errors

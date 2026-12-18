@@ -73,7 +73,7 @@ Bool		send2mqtt
 	Password	pwd_mqtt
 	String		topic_mqtt
 	Bool		homeassistant_discovery
-	String		host_influx
+String		host_influx
 String		url_influx
 UInt		port_influx
 String		user_influx

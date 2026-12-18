@@ -53,7 +53,7 @@
  * PROGRAM: [======    ]  67.2% (used 701371 bytes from 1044464 bytes)
  *
  ************************************************************************/
-
+ 
 #include <WString.h>
 #include <pgmspace.h>
 
@@ -131,7 +131,7 @@ String SOFTWARE_VERSION(SOFTWARE_VERSION_STR);
 namespace cfg
 {
 	unsigned debug = DEBUG;
-
+	
 	unsigned time_for_wifi_config = 600000;
 	unsigned sending_intervall_ms = 145000;
 	bool powersave;
@@ -605,13 +605,13 @@ float last_value_NPM_N1 = -1.0;
 float last_value_NPM_N10 = -1.0;
 float last_value_NPM_N25 = -1.0;
 
-float last_value_IPS_P0 = -1.0;  //PM1
-float last_value_IPS_P1 = -1.0;  //PM10
-float last_value_IPS_P2 = -1.0;  //PM2.5
+float last_value_IPS_P0 = -1.0; //PM1
+float last_value_IPS_P1 = -1.0;	//PM10
+float last_value_IPS_P2 = -1.0;	//PM2.5
 float last_value_IPS_P01 = -1.0; //PM0.1
 float last_value_IPS_P03 = -1.0; //PM0.3 //ATTENTION P4 = PM4 POUR SPS30
 float last_value_IPS_P05 = -1.0; //PM0.5
-float last_value_IPS_P5 = -1.0;  //PM5
+float last_value_IPS_P5 = -1.0; //PM5
 float last_value_IPS_N1 = -1.0;
 float last_value_IPS_N10 = -1.0;
 float last_value_IPS_N25 = -1.0;
@@ -743,7 +743,7 @@ static String SDS_version_date()
 			{
 				char tmp[20];
 				snprintf_P(tmp, sizeof(tmp), PSTR("%02d-%02d-%02d(%02x%02x)"),
-							data[1], data[2], data[3], data[4], data[5]);
+						   data[1], data[2], data[3], data[4], data[5]);
 				last_value_SDS_version = tmp;
 				break;
 			}
@@ -928,7 +928,7 @@ static String NPM_version_date()
 	return last_value_NPM_version;
 }
 
-static String NPM_temp_humi()
+static String NPM_temp_humi() 
 {
 	uint16_t NPM_temp = 0;
 	uint16_t NPM_humi = 0;
@@ -987,8 +987,8 @@ static String NPM_temp_humi()
 }
 
 /*****************************************************************
- * read IPS-7100 sensor serial and firmware date                 *
- *****************************************************************/
+ * read IPS-7100 sensor serial and firmware date                   *
+*****************************************************************/
 static String IPS_version_date()
 {
 	debug_outln_info(F("Version IPS..."));
@@ -1022,9 +1022,9 @@ static String IPS_version_date()
 static void disable_unneeded_nmea()
 {
 	serialGPS->println(F("$PUBX,40,GLL,0,0,0,0*5C")); // Geographic position, latitude / longitude
-//	serialGPS->println(F("$PUBX,40,GGA,0,0,0,0*5A")); // Global Positioning System Fix Data
+													  //	serialGPS->println(F("$PUBX,40,GGA,0,0,0,0*5A"));       // Global Positioning System Fix Data
 	serialGPS->println(F("$PUBX,40,GSA,0,0,0,0*4E")); // GPS DOP and active satellites
-//	serialGPS->println(F("$PUBX,40,RMC,0,0,0,0*47")); // Recommended minimum specific GPS/Transit data
+													  //	serialGPS->println(F("$PUBX,40,RMC,0,0,0,0*47"));       // Recommended minimum specific GPS/Transit data
 	serialGPS->println(F("$PUBX,40,GSV,0,0,0,0*59")); // GNSS satellites in view
 	serialGPS->println(F("$PUBX,40,VTG,0,0,0,0*5E")); // Track made good and ground speed
 }
@@ -1525,9 +1525,9 @@ static bool webserver_request_auth()
 static void sendHttpRedirect()
 {
 	const IPAddress defaultIP(
-		default_ip_first_octet,
-		default_ip_second_octet,
-		default_ip_third_octet,
+		default_ip_first_octet, 
+		default_ip_second_octet, 
+		default_ip_third_octet, 
 		default_ip_fourth_octet);
 
 	//String defaultAddress = F("http://") + defaultIP.toString() + F("/config");
@@ -2131,7 +2131,7 @@ static void webserver_values()
 		add_table_pm_value(FPSTR(SENSORS_IPS), FPSTR(WEB_PM10), last_value_IPS_P1);
 		add_table_nc_value(FPSTR(SENSORS_IPS), FPSTR(WEB_NC0k1), last_value_IPS_N01);
 		add_table_nc_value(FPSTR(SENSORS_IPS), FPSTR(WEB_NC0k3), last_value_IPS_N03);
-		add_table_nc_value(FPSTR(SENSORS_IPS), FPSTR(WEB_NC0k5), last_value_IPS_N05);
+		add_table_nc_value(FPSTR(SENSORS_IPS), FPSTR(WEB_NC0k5), last_value_IPS_N05);	
 		add_table_nc_value(FPSTR(SENSORS_IPS), FPSTR(WEB_NC1k0), last_value_IPS_N1);
 		add_table_nc_value(FPSTR(SENSORS_IPS), FPSTR(WEB_NC2k5), last_value_IPS_N25);
 		add_table_nc_value(FPSTR(SENSORS_IPS), FPSTR(WEB_NC5k0), last_value_IPS_N5);
@@ -2786,11 +2786,11 @@ static void wifiConfig()
 
 	WiFi.mode(WIFI_AP);
 	const IPAddress apIP(
-		default_ip_first_octet,
-		default_ip_second_octet,
-		default_ip_third_octet,
+		default_ip_first_octet, 
+		default_ip_second_octet, 
+		default_ip_third_octet, 
 		default_ip_fourth_octet);
-
+		
 	WiFi.softAPConfig(apIP, apIP, IPAddress(255, 255, 255, 0));
 	WiFi.softAP(cfg::fs_ssid, cfg::fs_pwd, selectChannelForAp());
 	// In case we create a unique password at first start
@@ -2811,8 +2811,8 @@ static void wifiConfig()
 		dnsServer.processNextRequest();
 		server.handleClient();
 #if defined(ESP8266)
-	wdt_reset(); // nodemcu is alive
-	MDNS.update();
+		wdt_reset(); // nodemcu is alive
+		MDNS.update();
 #endif
 		yield();
 	}
@@ -2839,7 +2839,7 @@ static void wifiConfig()
 	{
 		WiFi.begin(cfg::wlanssid, cfg::wlanpwd);
 	}
-	else	// empty password: WiFi AP without a password, e.g. "freifunk" or the like
+	else  // empty password: WiFi AP without a password, e.g. "freifunk" or the like
 	{
 		WiFi.begin(cfg::wlanssid); // since somewhen, the espressif API changed semantics: no password need the 1 args call since.
 	}
@@ -2932,10 +2932,10 @@ static void connectWifi()
 	WiFi.hostname(cfg::fs_ssid);
 	if (addr_static_ip.fromString(cfg::static_ip) && addr_static_subnet.fromString(cfg::static_subnet) && addr_static_gateway.fromString(cfg::static_gateway) && addr_static_dns.fromString(cfg::static_dns))
 	{
-		// ESP argument order is: ip, gateway, subnet, dns1
-		// Arduino arg order is:  ip, dns, gateway, subnet.
-		// To allow compatibility, check first octet of 3rd arg. If 255, interpret as ESP order, otherwise Arduino order.
-		// Here ESP order is used
+		//ESP argument order is: ip, gateway, subnet, dns1
+		//Arduino arg order is:  ip, dns, gateway, subnet.
+		//To allow compatibility, check first octet of 3rd arg. If 255, interpret as ESP order, otherwise Arduino order.
+		//Here ESP order is used
 		WiFi.config(addr_static_ip, addr_static_gateway, addr_static_subnet, addr_static_dns, addr_static_dns);
 	}
 #endif
@@ -4083,7 +4083,7 @@ static void fetchSensorNPM(String &s)
 				NPM_waiting_for_16 = NPM_REPLY_HEADER_16;
 		}
 
-
+	
 		if (msSince(starttime) > (cfg::sending_intervall_ms - READINGTIME_NPM_MS))
 		{ //DIMINUER LE READING TIME
 
@@ -4267,7 +4267,7 @@ static void fetchSensorNPM(String &s)
 }
 
 /*****************************************************************
- * read Piera Systems IPS-7100 sensor sensor values              *
+ * read Piera Systems IPS-7100 sensor sensor values                 *
  *****************************************************************/
 static void fetchSensorIPS(String &s)
 {
@@ -4275,7 +4275,7 @@ static void fetchSensorIPS(String &s)
 
 			while (serialIPS.available() > 0)
 			{
-				serialIPS.read();
+				serialIPS.read();				
 			}
 
 
@@ -4298,7 +4298,7 @@ static void fetchSensorIPS(String &s)
 		}
 
 		//VIDER LE BUFFER DU START?
-
+	
 		if (msSince(starttime) > (cfg::sending_intervall_ms - READINGTIME_IPS_MS))
 		{ //DIMINUER LE READING TIME
 
@@ -4314,13 +4314,13 @@ static void fetchSensorIPS(String &s)
 
 			if (serialIPS.available() > 0)
 			{
-				serial_data = serialIPS.readString();
+				serial_data = serialIPS.readString();				
 			}
-
+		 
 
 			// while (serialIPS.available() > 0)
 			// {
-			// 	serialIPS.read();
+			// 	serialIPS.read();				
 			// }
 
 		 Debug.println(serial_data);
@@ -4342,7 +4342,7 @@ static void fetchSensorIPS(String &s)
 	int index12 = serial_data.indexOf(",PM2.5,");
 	int index13 = serial_data.indexOf(",PM5.0,");
 	int index14 = serial_data.indexOf(",PM10,");
-	int index15 = serial_data.indexOf(",IPS");
+	int index15 = serial_data.indexOf(",IPS");	
 
 	String N01_serial = serial_data.substring(index1+6,index2);
 	String N03_serial = serial_data.substring(index2+7,index3);
@@ -4386,7 +4386,7 @@ static void fetchSensorIPS(String &s)
 
 	//char *ptr;
 
-	// SI EXCEPTION 28 DECLENCHÈE FLASHER SUR AUTRE PRISE USB.
+    // SI EXCEPTION 28 DECLENCHÈE FLASHER SUR AUTRE PRISE USB.
 
 	ips_pm01_sum_pcs += strtoul(N01_serial.c_str(),NULL,10);
 	ips_pm03_sum_pcs += strtoul(N03_serial.c_str(),NULL,10);
@@ -4403,7 +4403,7 @@ static void fetchSensorIPS(String &s)
 	UPDATE_MIN_MAX(ips_pm25_min, ips_pm25_max, pm25_serial.toFloat());
 	UPDATE_MIN_MAX(ips_pm5_min, ips_pm5_max, pm5_serial.toFloat());
 	UPDATE_MIN_MAX(ips_pm10_min, ips_pm10_max, pm10_serial.toFloat());
-
+	
 	UPDATE_MIN_MAX(ips_pm01_min_pcs, ips_pm01_max_pcs, strtoul(N01_serial.c_str(),NULL,10));
 	UPDATE_MIN_MAX(ips_pm03_min_pcs, ips_pm03_max_pcs, strtoul(N03_serial.c_str(),NULL,10));
 	UPDATE_MIN_MAX(ips_pm05_min_pcs, ips_pm05_max_pcs, strtoul(N05_serial.c_str(),NULL,10));
@@ -5227,11 +5227,11 @@ static void display_values()
 	if (cfg::npm_read)
 	{
 		screens[screen_count++] = 9;
-		screens[screen_count++] = 10;
+		screens[screen_count++] = 10; 
 	}
 	if (cfg::ips_read)
 	{
-		screens[screen_count++] = 11;	//A VOIR POUR AJOUTER DES ÈCRANS
+		screens[screen_count++] = 11;  //A VOIR POUR AJOUTER DES ÈCRANS
 	}
 	if (cfg::sps30_read)
 	{
@@ -5360,19 +5360,19 @@ static void display_values()
 			display_lines[2] += String(count_sends);
 			break;
 		case 9:
-			display_header = F("Tera Next PM");
+		    display_header = F("Tera Next PM");
 			display_lines[0] = std::move(tmpl(F("PM1: {v} µg/m³"), check_display_value(pm01_value, -1, 1, 6)));
 			display_lines[1] = std::move(tmpl(F("PM2.5: {v} µg/m³"), check_display_value(pm25_value, -1, 1, 6)));
 			display_lines[2] = std::move(tmpl(F("PM10: {v} µg/m³"), check_display_value(pm10_value, -1, 1, 6)));
 			break;
 		case 10:
-			display_header = F("Tera Next PM");
+		    display_header = F("Tera Next PM");
 			display_lines[0] = current_state_npm;
 			display_lines[1] = F("T_NPM / RH_NPM");
 			display_lines[2] = current_th_npm;
 			break;
 		case 11:
-			display_header = F("Piera IPS-7100");
+		    display_header = F("Piera IPS-7100");
 			display_lines[0] = std::move(tmpl(F("PM1: {v} µg/m³"), check_display_value(pm01_value, -1, 1, 6)));
 			display_lines[1] = std::move(tmpl(F("PM2.5: {v} µg/m³"), check_display_value(pm25_value, -1, 1, 6)));
 			display_lines[2] = std::move(tmpl(F("PM10: {v} µg/m³"), check_display_value(pm10_value, -1, 1, 6)));
@@ -5530,13 +5530,13 @@ static void init_display()
 	}
 	if (cfg::has_lcd1602) {
 		lcd_1602 = new LiquidCrystal_I2C(
-			lcd_1602_default_i2c_address,
-			lcd_1602_columns,
+			lcd_1602_default_i2c_address, 
+			lcd_1602_columns, 
 			lcd_1602_rows);
 	} else if (cfg::has_lcd1602_27) {
 		lcd_1602 = new LiquidCrystal_I2C(
-			lcd_1602_alternate_i2c_address,
-			lcd_1602_columns,
+			lcd_1602_alternate_i2c_address, 
+			lcd_1602_columns, 
 			lcd_1602_rows);
 	}
 	if (lcd_1602)
@@ -5546,13 +5546,13 @@ static void init_display()
 	}
 	if (cfg::has_lcd2004) {
 		lcd_2004 = new LiquidCrystal_I2C(
-			lcd_2004_default_i2c_address,
-			lcd_2004_columns,
+			lcd_2004_default_i2c_address, 
+			lcd_2004_columns, 
 			lcd_2004_rows);
 	} else if (cfg::has_lcd2004_27) {
 		lcd_2004 = new LiquidCrystal_I2C(
-			lcd_2004_alternate_i2c_address,
-			lcd_2004_columns,
+			lcd_2004_alternate_i2c_address, 
+			lcd_2004_columns, 
 			lcd_2004_rows);
 	}
 	if (lcd_2004)
@@ -5765,7 +5765,7 @@ static void powerOnTestSensors()
 		NPM_version_date();
 		delay(3000); //prevent any buffer overload on ESP82666
 		NPM_temp_humi();
-		delay(2000);
+		delay(2000); 
 
 		if(!cfg::npm_fulltime) {
 			is_NPM_running = NPM_start_stop();
@@ -5785,7 +5785,7 @@ static void powerOnTestSensors()
 		delay(1000);
 		IPS_cmd(PmSensorCmd3::Interval); //Set interval to 0 = manual mode
 		delay(1000);
-		IPS_cmd(PmSensorCmd3::Stop);
+		IPS_cmd(PmSensorCmd3::Stop); 
 		delay(1000);
 		is_IPS_running = false;
 	}
@@ -6061,7 +6061,7 @@ void setup(void)
 	}
 #endif
 
-	init_config();
+	init_config(); 
 
 	Wire.begin(I2C_PIN_SDA, I2C_PIN_SCL);
 
@@ -6247,7 +6247,7 @@ void loop(void)
 		{
 			starttime_NPM = act_milli;
 			fetchSensorNPM(result_NPM);
-		}
+		}	
 	}
 	if(cfg::ips_read)
 	{
@@ -6255,7 +6255,7 @@ void loop(void)
 		{
 			starttime_IPS = act_milli;
 			fetchSensorIPS(result_IPS);
-		}
+		}	
 	}
 	if ((msSince(starttime_SDS) > SAMPLETIME_SDS_MS) || send_now)
 	{

@@ -102,7 +102,8 @@ def ws_only_pairs(fork, up):
     for _, i1, i2, j1, j2 in sm.get_opcodes():
         if i1 != i2 and i2 - i1 == j2 - j1:
             for k in range(i2 - i1):
-                yield j1 + k, up[i1 + k]
+                if norm(fork[j1 + k]) == norm(up[i1 + k]):  # never pair lines with different content
+                    yield j1 + k, up[i1 + k]
 
 for path in FILES:
     fork, up = git_show("HEAD", path), git_show("upstream/master", path)

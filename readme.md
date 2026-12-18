@@ -7,6 +7,18 @@ firmware beta branch: [![Build Status](https://github.com/opendata-stuttgart/sen
 
 The maintained main firmware for the Sensor.Community / Luftdaten.Info Sensor. 
 
+### Xerolux fork
+
+This fork is based on the upstream firmware with these changes (details in `airrohr-firmware/Versions.md`):
+
+* Firmware update from the browser (`/firmware`) instead of the automatic sensor.community update.
+  The update needs the flash layout 4 MB flash / 1 MB file system (`eagle.flash.4m1m.ld`), so this fork has to be
+  flashed **once over USB** and the configuration has to be entered again. Later updates are uploaded in the browser.
+* SDS011 watchdog: missing values are detected, the sensor is started again, the serial port is recovered.
+* Working MQTT / Home Assistant discovery, BME280 plausibility check, modern web interface with automatic dark mode.
+
+The `airrohr-update-loader` below belongs to the removed community update and is not used by this fork.
+
 ## airrohr-update-loader
 
 A transitional firmware which will look for a firmware file

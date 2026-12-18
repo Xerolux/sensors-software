@@ -4,6 +4,7 @@ const storage={
 }
 const $=q=>document.querySelector(q), all=q=>[...document.querySelectorAll(q)]
 const paths={
+gauge:'M3 19a10 10 0 1 1 18 0H3ZM12 15l4-7M6 13h1m10 0h1M12 6v1',
 wind:'M2 8h11a3 3 0 1 0-3-3M1 12h18a3 3 0 1 0-3-3M3 16h10a3 3 0 1 1-3 3',
 grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
 chart:'M2 12h5l3-9 4 18 3-9h5',cpu:'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3',
@@ -56,7 +57,7 @@ function landscape(){
  for(let [dx,y,s] of [[-114,43,7],[-88,56,5],[-138,59,4]]){let x=sun+dx;g.beginPath();g.moveTo(x-s,y);g.quadraticCurveTo(x-2,y,x,y+s*.55);g.quadraticCurveTo(x+2,y-1,x+s,y-2);g.stroke()}
 }
 new ResizeObserver(landscape).observe($('.hero'))
-const names=['PM2,5','PM10','Temperatur','Luftfeuchte'],units=['µg/m³','µg/m³','°C','%'],colors=['#00a58b','#4488ea','#ed893b','#8870dd'],icons=['fine','dust','temp','water']
+const names=['PM2,5','PM10','Temperatur','Luftfeuchte','Luftdruck'],units=['µg/m³','µg/m³','°C','%','hPa'],colors=['#00a58b','#4488ea','#ed893b','#8870dd','#1088a8'],icons=['fine','dust','temp','water','gauge']
 const fmt=v=>v==null?'–':v.toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})
 const time=t=>new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})
 const date=t=>new Date(t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})
@@ -65,8 +66,9 @@ function parse(d){
  let a=d.sensordatavalues
  if(!Array.isArray(a))throw Error('Keine airRohr-Messwerte gefunden.')
  function val(re){let x=a.find(o=>re.test(o.value_type))?.value;return x!=null&&x!==''&&Number.isFinite(+x)?+x:null}
+ const pressure=val(/(^|_)pressure$/i)
  let t=Date.parse(d.timestamp)||Date.now()-Math.max(0,Number(d.age)||0)*1000
- return {t,v:[val(/^(?:(?:SDS|PMS|NPM|IPS|HPM|SPS30)_)?P2$/i),val(/^(?:(?:SDS|PMS|NPM|IPS|HPM|SPS30)_)?P1$/i),val(/(^|_)temperature$/i),val(/(^|_)humidity$/i)],signal:val(/^signal$/i),fw:String(d.software_version||'–'),raw:a,seq:d.measurement_count,device:d.device_id}
+ return {t,v:[val(/^(?:(?:SDS|PMS|NPM|IPS|HPM|SPS30)_)?P2$/i),val(/^(?:(?:SDS|PMS|NPM|IPS|HPM|SPS30)_)?P1$/i),val(/(^|_)temperature$/i),val(/(^|_)humidity$/i),pressure==null?null:pressure/100],signal:val(/^signal$/i),fw:String(d.software_version||'–'),raw:a,seq:d.measurement_count,device:d.device_id}
 }
 function spark(arr,k){
  if(arr.length<2)return '<div class="spark"></div>'
@@ -80,8 +82,8 @@ function chart(){
  let a=rows.filter(o=>o.t>=start),values=a.flatMap(o=>keys.map(k=>o.v[k])).filter(v=>v!=null)
  $('#legend').innerHTML=keys.map(k=>`<b style="--tone:${colors[k]}">${names[k]}</b>`).join('')
  g.onpointermove=null
- if(a.length<2||values.length<2){g.textContent='Für den Verlauf sind mehrere Messungen nötig.';return}
- const lo=Math.min(0,...values),step=Math.max(1,Math.ceil((Math.max(...values)-lo)/4)),x=t=>40+(t-start)/(hours*36e5)*(w-62),y=v=>h-29-(v-lo)/(step*4)*(h-55)
+ if(!keys.some(k=>a.filter(o=>o.v[k]!=null).length>=2)){g.textContent='Für den Verlauf sind mehrere Messungen nötig.';return}
+ const lo=metric?Math.floor(Math.min(...values))-1:Math.min(0,...values),step=Math.max(1,Math.ceil((Math.max(...values)-lo)/4)),x=t=>40+(t-start)/(hours*36e5)*(w-62),y=v=>h-29-(v-lo)/(step*4)*(h-55)
  let svg='<svg aria-label="Messverlauf in '+units[keys[0]]+'"><text y="12" fill="currentColor">'+units[keys[0]]+'</text>'
  for(let i=0;i<=4;i++){
  let v=lo+i*step
@@ -118,14 +120,14 @@ function lines(q,entries){
  let div=document.createElement('div');div.className='line';div.innerHTML='<span class="key">'+(key?icon(key):'')+'</span><b></b>'
  div.firstChild.append(String(label));div.lastChild.textContent=v;el.append(div)
  }}
-function table(){
+function table(limit=rows.length){
  let titles=['Zeitpunkt',...names.map((n,i)=>n+' ('+units[i]+')')]
- return [titles,...rows.slice().reverse().map(o=>[new Date(o.t).toLocaleString('de-DE'),...o.v.map(fmt)])]
+ return [titles,...rows.slice(-limit).reverse().map(o=>[new Date(o.t).toLocaleString('de-DE'),...o.v.map(fmt)])]
 }
 function page(){
  let id=['data','system'].includes(location.hash.slice(1))?location.hash.slice(1):'overview'
  all('nav a').forEach(e=>{let key=e.hash.slice(1);e.classList.toggle('on',key===id);$(e.hash).hidden=key!==id})
- if(id==='data')$('#table').innerHTML='<table>'+table().map((row,i)=>'<tr>'+row.map(v=>i?'<td>'+v+'</td>':'<th>'+v+'</th>').join('')+'</tr>').join('')+'</table>'
+ if(id==='data')$('#table').innerHTML=(rows.length>300?'<p>Die letzten 300 Messungen · CSV enthält alle Werte.</p>':'')+'<table>'+table(300).map((row,i)=>'<tr>'+row.map(v=>i?'<td>'+v+'</td>':'<th>'+v+'</th>').join('')+'</tr>').join('')+'</table>'
  if(id==='overview')chart()
 }
 window.onhashchange=()=>{page();window.scrollTo(0,0)}
@@ -197,7 +199,7 @@ function historyFor(sample){
  let list=[]
  try{list=JSON.parse(storage.get(key)||'[]')}catch{}
  if(!Array.isArray(list))list=[]
- list=list.filter(o=>o&&Number.isFinite(o.t)&&o.t>sample.t-7*86400000&&o.t<=sample.t+1500&&Array.isArray(o.v)&&o.v.length===4&&o.v.every(v=>v===null||Number.isFinite(v)))
+ list=list.filter(o=>o&&Number.isFinite(o.t)&&o.t>sample.t-7*86400000&&o.t<=sample.t+1500&&Array.isArray(o.v)&&o.v.length===names.length&&o.v.every(v=>v===null||Number.isFinite(v)))
  const previous=list.at(-1)
  if(previous&&previous.seq===sample.seq&&Math.abs(previous.t-sample.t)<3000)list.pop()
  list=list.slice(-10079)

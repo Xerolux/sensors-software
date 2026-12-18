@@ -74,7 +74,6 @@ extern void add_Value2Json(String& res, const __FlashStringHelper* type, const _
 
 #if defined(ESP8266)
 extern void configureCACertTrustAnchor(WiFiClientSecure* client);
-extern bool launchUpdateLoader(const String& md5);
 #endif
 
 extern float readCorrectionOffset(const char* correction);

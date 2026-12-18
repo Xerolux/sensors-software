@@ -14,9 +14,6 @@ const char DBG_TXT_END_READING[] PROGMEM = "/R ";
 const char DBG_TXT_CHECKSUM_IS[] PROGMEM = "Checksum is: ";
 const char DBG_TXT_CHECKSUM_SHOULD[] PROGMEM = "Checksum should: ";
 const char DBG_TXT_DATA_READ_FAILED[] PROGMEM = "Data read failed";
-const char DBG_TXT_UPDATE[] PROGMEM = "[update] ";
-const char DBG_TXT_UPDATE_FAILED[] PROGMEM = "Update failed.";
-const char DBG_TXT_UPDATE_NO_UPDATE[] PROGMEM = "No update.";
 const char DBG_TXT_SENDING_TO[] PROGMEM = "## Sending to ";
 const char DBG_TXT_SDS011_VERSION_DATE[] PROGMEM = "SDS011 version date";
 const char DBG_TXT_NPM_VERSION_DATE[] PROGMEM = "Next PM version date";
@@ -100,6 +97,7 @@ const char WEB_PAGE_FOOTER[] PROGMEM = "<br/><br/>"
 
 const char WEB_ROOT_PAGE_CONTENT[] PROGMEM = "<a class='b' href='/values'>{t}</a><br/>\
 <a class='b' href='/status'>{s}</a><br/>\
+<a class='b' href='/firmware'>{fw}</a><br/>\
 <a class='b' href='https://maps.sensor.community/' target='_blank' rel='noreferrer'>" INTL_ACTIVE_SENSORS_MAP "</a><br/>\
 <a class='b' href='/config'>{conf}</a><br/>\
 <a class='b' href='/removeConfig'>" INTL_CONFIGURATION_DELETE "</a><br/>\
@@ -161,3 +159,44 @@ const char WEB_NC5k0[] PROGMEM = "NC5.0";
 const char WEB_NC10[] PROGMEM = "NC10";
 const char WEB_TPS[] PROGMEM = "TPS";
 const char WEB_GPS[] PROGMEM = "GPS";
+
+const char WEB_FIRMWARE_PAGE_CONTENT[] PROGMEM = "<style>\
+.card{background:#fff;border:1px solid #e0e0e0;border-radius:10px;padding:16px;max-width:520px}\
+.note{color:#666;margin-bottom:12px}\
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin-bottom:12px}\
+.kv span{color:#666}\
+.fw-label{display:block;font-weight:bold;margin:8px 0}\
+.fw-actions{margin:12px 0}\
+.btn{padding:10px 16px;border:0;border-radius:8px;background:#2a9;color:#fff;font:inherit;cursor:pointer}\
+.btn[disabled]{opacity:.5;cursor:not-allowed}\
+.progress{height:10px;background:#efefef;border-radius:6px;overflow:hidden;margin:8px 0}\
+.progress>div{height:100%;width:0;background:#2a9;transition:width .3s}\
+.result{padding:10px 12px;border-radius:8px;margin-top:8px}\
+.result.ok{background:#e6f4ea;color:#1d7a3a}\
+.result.err{background:#fdecea;color:#b33}\
+</style>\
+<div class='card'>\
+<div class='note'>" INTL_FIRMWARE_NOTE "</div>\
+<div class='kv'><span>" INTL_FIRMWARE_CURRENT "</span><b>" SOFTWARE_VERSION_STR "</b>\
+<span>" INTL_FIRMWARE_BUILD "</span><b>" __DATE__ "</b></div>\
+<label class='fw-label' for='fwfile'>" INTL_FIRMWARE_FILE "</label>\
+<input type='file' id='fwfile' accept='.bin'/>\
+<div class='fw-actions'><button type='button' class='btn' id='fwstart' disabled>" INTL_FIRMWARE_UPLOAD "</button></div>\
+<div class='progress' id='fwprogress' hidden><div id='fwbar'></div></div>\
+<div class='result' id='fwresult' role='status'></div>\
+</div>\
+<script>(function(){\
+var f=document.getElementById('fwfile'),b=document.getElementById('fwstart'),w=document.getElementById('fwprogress'),r=document.getElementById('fwresult');\
+f.onchange=function(){b.disabled=!f.files.length;};\
+b.onclick=function(){if(!f.files.length){return;}\
+var d=new FormData();d.append('firmware',f.files[0]);\
+var x=new XMLHttpRequest();\
+b.disabled=true;f.disabled=true;w.hidden=false;r.className='result';r.textContent='" INTL_FIRMWARE_UPLOADING "';\
+x.upload.onprogress=function(e){if(e.lengthComputable){document.getElementById('fwbar').style.width=Math.round(e.loaded*100/e.total)+'%';}};\
+x.onload=function(){var ok=x.status===200&&x.responseText.indexOf('OK')===0;\
+r.className='result '+(ok?'ok':'err');\
+r.textContent=ok?'" INTL_FIRMWARE_REBOOT "':('" INTL_FIRMWARE_FAILED " ('+x.status+') '+(x.responseText||''));\
+if(ok){setTimeout(function(){location.href='/';},20000);}else{b.disabled=false;f.disabled=false;}};\
+x.onerror=function(){r.className='result err';r.textContent='" INTL_FIRMWARE_FAILED "';b.disabled=false;f.disabled=false;};\
+x.open('POST','/update');x.send(d);};\
+})();</script>";

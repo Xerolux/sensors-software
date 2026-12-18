@@ -1,10 +1,8 @@
 #if defined(ESP8266)
 #define SENSOR_BASENAME "esp8266-"
-#define OTA_BASENAME "/airrohr"
 #endif
 #if defined(ESP32)
 #define SENSOR_BASENAME "esp32-"
-#define OTA_BASENAME "/airrohr/esp32"
 #endif
 
 #define SSID_BASENAME "airRohr-"
@@ -68,7 +66,6 @@ constexpr const unsigned long SAMPLETIME_GPS_MS = 1000;
 constexpr const unsigned long DISPLAY_UPDATE_INTERVAL_MS = 5000;						// time between switching display to next "screen"
 constexpr const unsigned long SCD30_UPDATE_INTERVAL_MS = 30000;							// time between updating SCD30 data
 constexpr const unsigned long ONE_DAY_IN_MS = 24 * 60 * 60 * 1000;
-constexpr const unsigned long PAUSE_BETWEEN_UPDATE_ATTEMPTS_MS = ONE_DAY_IN_MS;		// check for firmware updates once a day
 constexpr const unsigned long DURATION_BEFORE_FORCED_RESTART_MS = ONE_DAY_IN_MS * 28;	// force a reboot every ~4 weeks
 
 // Definition GPIOs for Zero based Arduino Feather M0 LoRaWAN

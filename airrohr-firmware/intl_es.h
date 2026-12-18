@@ -50,6 +50,15 @@ const char INTL_FS_WIFI_NAME[] PROGMEM = "Nombre";
 const char INTL_MORE_SETTINGS[] PROGMEM = "Más configuraciones";
 const char INTL_AUTO_UPDATE[] PROGMEM = "Actualización automática del Firmware";
 const char INTL_USE_BETA[] PROGMEM = "Cargar del firmware beta";
+#define INTL_FIRMWARE_UPDATE "Firmware update"
+#define INTL_FIRMWARE_CURRENT "Current version"
+#define INTL_FIRMWARE_BUILD "Build date"
+#define INTL_FIRMWARE_FILE "Firmware file (.bin)"
+#define INTL_FIRMWARE_UPLOAD "Upload firmware"
+#define INTL_FIRMWARE_UPLOADING "Uploading …"
+#define INTL_FIRMWARE_REBOOT "Update successful. The sensor is rebooting, this page will reload shortly."
+#define INTL_FIRMWARE_FAILED "Update failed"
+#define INTL_FIRMWARE_NOTE "Only use firmware files from this fork (latest_de.bin). The sensor reboots after the upload."
 const char INTL_DISPLAY[] PROGMEM = "OLED SSD1306";
 const char INTL_SH1106[] PROGMEM = "OLED SH1106";
 const char INTL_FLIP_DISPLAY[] PROGMEM = "Pantalla OLED flip";

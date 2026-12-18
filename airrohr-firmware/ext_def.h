@@ -80,11 +80,6 @@ static const char URL_AIRCMS[] PROGMEM = "/php/sensors.php?h=";
 // So we can not use SSL
 #define PORT_AIRCMS 80
 
-static const char FW_DOWNLOAD_HOST[] PROGMEM = "firmware.sensor.community";
-#define FW_DOWNLOAD_PORT 443
-
-static const char FW_2ND_LOADER_URL[] PROGMEM = OTA_BASENAME "/loader-002.bin";
-
 static const char NTP_SERVER_1[] PROGMEM = "0.pool.ntp.org";
 static const char NTP_SERVER_2[] PROGMEM = "1.pool.ntp.org";
 
@@ -311,12 +306,6 @@ static const char MEASUREMENT_NAME_INFLUX[] PROGMEM = "feinstaub";
 
 // MHZ19 CO2 sensor
 #define MHZ19_READ 0
-
-// automatic firmware updates
-#define AUTO_UPDATE 1
-
-// use beta firmware
-#define USE_BETA 0
 
 // OLED Display SSD1306 connected?
 #define HAS_DISPLAY 0

@@ -193,39 +193,6 @@ void configureCACertTrustAnchor(WiFiClientSecure* client) {
 	}
 }
 
-bool launchUpdateLoader(const String& md5) {
-
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored  "-Wdeprecated-declarations"
-
-	File loaderFile = SPIFFS.open(F("/loader.bin"), "r");
-	if (!loaderFile) {
-		return false;
-	}
-
-	if (!Update.begin(loaderFile.size(), U_FLASH)) {
-		return false;
-	}
-
-	if (md5.length() && !Update.setMD5(md5.c_str())) {
-		return false;
-	}
-
-	if (Update.writeStream(loaderFile) != loaderFile.size()) {
-		return false;
-	}
-	loaderFile.close();
-
-	if (!Update.end()) {
-		return false;
-	}
-
-	debug_outln_info(F("Erasing SDK config."));
-	ESP.eraseConfig();
-	return true;
-#pragma GCC diagnostic pop
-}
-
 #endif
 
 

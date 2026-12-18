@@ -198,9 +198,6 @@ namespace cfg
 	char topic_mqtt[LEN_TOPIC_MQTT];
 	bool homeassistant_discovery = HOMEASSISTANT_DISCOVERY;
 
-	bool auto_update = AUTO_UPDATE;
-	bool use_beta = USE_BETA;
-
 	// (in)active displays
 	bool has_display = HAS_DISPLAY; // OLED with SSD1306 and I2C
 	bool has_sh1106 = HAS_SH1106;
@@ -465,8 +462,6 @@ bool is_IPS_running;
 bool mqttConnected = false;
 
 unsigned long sending_time = 0;
-unsigned long last_update_attempt;
-int last_update_returncode;
 int last_sendData_returncode;
 
 float last_value_BMP_T = -128.0;
@@ -1605,6 +1600,7 @@ static void webserver_root()
 		page_content += FPSTR(WEB_ROOT_PAGE_CONTENT);
 		page_content.replace(F("{t}"), FPSTR(INTL_CURRENT_DATA));
 		page_content.replace(F("{s}"), FPSTR(INTL_DEVICE_STATUS));
+		page_content.replace(F("{fw}"), F(INTL_FIRMWARE_UPDATE));
 		page_content.replace(F("{conf}"), FPSTR(INTL_CONFIGURATION));
 		page_content.replace(F("{restart}"), FPSTR(INTL_RESTART_SENSOR));
 		page_content.replace(F("{debug}"), FPSTR(INTL_DEBUG_LEVEL));
@@ -1719,19 +1715,9 @@ static void webserver_config_send_body_get(String &page_content)
 	page_content = FPSTR(WEB_BR_LF_B);
 	page_content += F(INTL_FIRMWARE);
 	page_content += FPSTR(WEB_B_BR);
-	add_form_checkbox(Config_auto_update, FPSTR(INTL_AUTO_UPDATE));
-	add_form_checkbox(Config_use_beta, FPSTR(INTL_USE_BETA));
-
 	page_content += FPSTR(TABLE_TAG_OPEN);
 	page_content += form_select_lang();
 	page_content += FPSTR(TABLE_TAG_CLOSE_BR);
-
-	page_content += F("<script>"
-					  "var $ = function(e) { return document.getElementById(e); };"
-					  "function updateOTAOptions() { "
-					  "$('current_lang').disabled = $('use_beta').disabled = !$('auto_update').checked; "
-					  "}; updateOTAOptions(); $('auto_update').onchange = updateOTAOptions;"
-					  "</script>");
 
 	page_content += FPSTR(WEB_BR_LF_B);
 	page_content += FPSTR(INTL_AB_HIER_NUR_ANDERN);
@@ -2354,10 +2340,6 @@ static void webserver_status()
 #if defined(ESP8266)
 	add_table_row_from_value(page_content, F("Heap Fragmentation"), String(ESP.getHeapFragmentation()), "%");
 #endif
-	if (cfg::auto_update)
-	{
-		add_table_row_from_value(page_content, F("Last OTA"), delayToString(millis() - last_update_attempt));
-	}
 #if defined(ESP8266)
 	add_table_row_from_value(page_content, F("NTP Sync"), String(sntp_time_set));
 	StreamString ntpinfo;
@@ -2417,11 +2399,6 @@ static void webserver_status()
 	wifiStatus += String(last_disconnect_reason);
 	add_table_row_from_value(page_content, F("WiFi"), wifiStatus);
 
-	if (last_update_returncode != 0)
-	{
-		add_table_row_from_value(page_content, F("OTA Return"),
-								 last_update_returncode > 0 ? String(last_update_returncode) : HTTPClient::errorToString(last_update_returncode));
-	}
 	for (unsigned int i = 0; i < LoggerCount; ++i)
 	{
 		if (loggerConfigs[i].errors)
@@ -2769,6 +2746,110 @@ static void webserver_not_found()
 }
 
 /*****************************************************************
+ * Webserver firmware update: upload a firmware image from the browser *
+ * (modeled after the core's ESP8266HTTPUpdateServer)            *
+ ****************************************************************/
+static bool fwUpdateAuthenticated = false;
+static String fwUpdateError; // empty: the last upload succeeded
+
+static void webserver_firmware()
+{
+	if (!webserver_request_auth())
+	{
+		return;
+	}
+
+	debug_outln_info(F("ws: firmware page ..."));
+	RESERVE_STRING(page_content, LARGE_STR);
+	start_html_page(page_content, F(INTL_FIRMWARE_UPDATE));
+	page_content += FPSTR(WEB_FIRMWARE_PAGE_CONTENT);
+	end_html_page(page_content);
+}
+
+static void webserver_update_upload()
+{
+	HTTPUpload& upload = server.upload();
+
+	if (upload.status == UPLOAD_FILE_START)
+	{
+		fwUpdateError = emptyString;
+		fwUpdateAuthenticated = !cfg::www_basicauth_enabled || wificonfig_loop || server.authenticate(cfg::www_username, cfg::www_password);
+		if (!fwUpdateAuthenticated)
+		{
+			debug_outln_error(F("Update: authentication failed"));
+			return;
+		}
+		if (upload.name != "firmware")
+		{
+			fwUpdateError = F("unexpected form field");
+			return;
+		}
+		debug_outln_info(F("Firmware update: "), upload.filename);
+		// a running particle sensor may crash when the NodeMCU reboots, so stop it first
+		stopParticleSensors();
+		// the new image is stored next to the running sketch and copied over it while rebooting
+		const uint32_t maxSketchSpace = (ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000;
+		if (!Update.begin(maxSketchSpace, U_FLASH))
+		{
+			StreamString error;
+			Update.printError(error);
+			fwUpdateError = error;
+		}
+	}
+	else if (fwUpdateAuthenticated && upload.status == UPLOAD_FILE_WRITE && !fwUpdateError.length())
+	{
+		if (Update.write(upload.buf, upload.currentSize) != upload.currentSize)
+		{
+			StreamString error;
+			Update.printError(error);
+			fwUpdateError = error;
+		}
+	}
+	else if (fwUpdateAuthenticated && upload.status == UPLOAD_FILE_END && !fwUpdateError.length())
+	{
+		if (Update.end(true)) // true: use the size written so far
+		{
+			debug_outln_info(F("Firmware update received: "), String(upload.totalSize));
+		}
+		else
+		{
+			StreamString error;
+			Update.printError(error);
+			fwUpdateError = error;
+		}
+	}
+	else if (fwUpdateAuthenticated && upload.status == UPLOAD_FILE_ABORTED)
+	{
+		Update.end();
+		fwUpdateError = F("upload aborted");
+	}
+	yield();
+}
+
+static void webserver_update()
+{
+	if (!fwUpdateAuthenticated)
+	{
+		server.requestAuthentication(BASIC_AUTH, "Sensor Login", F("Authentication failed"));
+		return;
+	}
+	server.sendHeader(F("Connection"), F("close"));
+	if (fwUpdateError.length())
+	{
+		debug_outln_info(F("Firmware update failed: "), fwUpdateError);
+		String response = F("ERROR: ");
+		response += fwUpdateError;
+		server.send(200, FPSTR(TXT_CONTENT_TYPE_TEXT_PLAIN), response);
+		return;
+	}
+	server.client().setNoDelay(true);
+	server.send(200, FPSTR(TXT_CONTENT_TYPE_TEXT_PLAIN), F("OK"));
+	debug_outln_info(F("Firmware update successful, restarting"));
+	delay(500); // give the response time to reach the browser before WiFi is switched off
+	sensor_restart();
+}
+
+/*****************************************************************
  * Webserver setup                                               *
  *****************************************************************/
 static void setup_webserver()
@@ -2778,6 +2859,8 @@ static void setup_webserver()
 	server.on(F("/wifi"), webserver_wifi);
 	server.on(F("/values"), webserver_values);
 	server.on(F("/status"), webserver_status);
+	server.on(F("/firmware"), webserver_firmware);
+	server.on(F("/update"), HTTP_POST, webserver_update, webserver_update_upload);
 	server.on(F("/generate_204"), webserver_config);
 	server.on(F("/fwlink"), webserver_config);
 	server.on(F("/debug"), webserver_debug_level);
@@ -2956,7 +3039,6 @@ static void wifiConfig()
 	debug_outln_info_bool(F("Madavi: "), cfg::send2madavi);
 	debug_outln_info_bool(F("CSV: "), cfg::send2csv);
 	debug_outln_info(FPSTR(DBG_TXT_SEP));
-	debug_outln_info_bool(F("Autoupdate: "), cfg::auto_update);
 	debug_outln_info_bool(F("Display: "), cfg::has_display);
 	debug_outln_info_bool(F("LCD 1602: "), !!lcd_1602);
 	debug_outln_info(F("Debug: "), String(cfg::debug));
@@ -5092,217 +5174,6 @@ static __noinline void fetchSensorGPS(String &s)
 	debug_outln_verbose(FPSTR(DBG_TXT_END_READING), "GPS");
 }
 
-/*****************************************************************
- * OTAUpdate                                                     *
- *****************************************************************/
-
-static bool fwDownloadStream(WiFiClientSecure &client, const String &url, Stream *ostream)
-{
-
-	HTTPClient http;
-	int bytes_written = -1;
-
-	// work with 128kbit/s downlinks
-	http.setTimeout(60 * 1000);
-	String agent(SOFTWARE_VERSION);
-	agent += ' ';
-	agent += esp_chipid;
-	agent += "/";
-	agent += esp_mac_id;
-	agent += ' ';
-	if (cfg::npm_read)
-	{
-		agent += NPM_version_date();
-	}else if (cfg::ips_read)
-	{
-		agent += IPS_version_date();
-
-	}
-	else
-	{
-		agent += SDS_version_date();
-	}
-	agent += ' ';
-	agent += String(cfg::current_lang);
-	agent += ' ';
-	agent += String(CURRENT_LANG);
-	agent += ' ';
-	if (cfg::use_beta)
-	{
-		agent += F("BETA");
-	}
-
-	http.setUserAgent(agent);
-	http.setReuse(false);
-
-	debug_outln_verbose(F("HTTP GET: "), String(FPSTR(FW_DOWNLOAD_HOST)) + ':' + String(FW_DOWNLOAD_PORT) + url);
-
-	if (http.begin(client, FPSTR(FW_DOWNLOAD_HOST), FW_DOWNLOAD_PORT, url))
-	{
-		int r = http.GET();
-		debug_outln_verbose(F("GET r: "), String(r));
-		last_update_returncode = r;
-		if (r == HTTP_CODE_OK)
-		{
-			bytes_written = http.writeToStream(ostream);
-		}
-		http.end();
-	}
-
-	debug_outln_verbose(F("bytes written: "), String(bytes_written));
-
-	if (bytes_written > 0)
-		return true;
-
-	last_update_returncode = bytes_written ;
-	Debug.println( http.errorToString(bytes_written) );
-	return false;
-}
-
-static bool fwDownloadStreamFile(WiFiClientSecure &client, const String &url, const String &fname)
-{
-
-	String fname_new(fname);
-	fname_new += F(".new");
-	bool downloadSuccess = false;
-
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-	File fwFile = SPIFFS.open(fname_new, "w");
-	if (fwFile)
-	{
-		downloadSuccess = fwDownloadStream(client, url, &fwFile);
-		fwFile.close();
-		if (downloadSuccess)
-		{
-			SPIFFS.remove(fname);
-			SPIFFS.rename(fname_new, fname);
-			debug_outln_info(F("Success downloading: "), url);
-		}
-	}
-
-	if (downloadSuccess)
-		return true;
-
-	SPIFFS.remove(fname_new);
-#pragma GCC diagnostic pop
-	return false;
-}
-
-static void twoStageOTAUpdate()
-{
-
-	if (!cfg::auto_update)
-		return;
-
-#if defined(ESP8266)
-	debug_outln_info(F("twoStageOTAUpdate"));
-
-	String lang_variant(cfg::current_lang);
-	if (lang_variant.length() != 2)
-	{
-		lang_variant = CURRENT_LANG;
-	}
-	lang_variant.toLowerCase();
-
-	String fetch_name(F(OTA_BASENAME "/update/latest_"));
-	if (cfg::use_beta)
-	{
-		fetch_name = F(OTA_BASENAME "/beta/latest_");
-	}
-	fetch_name += lang_variant;
-	fetch_name += F(".bin");
-
-	WiFiClientSecure client;
-	BearSSL::Session clientSession;
-
-	client.setBufferSizes(1024, TCP_MSS > 1024 ? 2048 : 1024);
-	client.setCiphersLessSecure();
-	client.setSession(&clientSession);
-	configureCACertTrustAnchor(&client);
-
-	String fetch_md5_name(fetch_name);
-	fetch_md5_name += F(".md5");
-
-	StreamString newFwmd5;
-	if (!fwDownloadStream(client, fetch_md5_name, &newFwmd5))
-		return;
-
-	newFwmd5.trim();
-	if (newFwmd5 == ESP.getSketchMD5())
-	{
-		display_debug(FPSTR(DBG_TXT_UPDATE), FPSTR(DBG_TXT_UPDATE_NO_UPDATE));
-		debug_outln_verbose(F("No newer version available."));
-		return;
-	}
-
-	debug_outln_info(F("Update md5: "), newFwmd5);
-	debug_outln_info(F("Sketch md5: "), ESP.getSketchMD5());
-
-	// We're entering update phase, kill off everything else
-	WiFiUDP::stopAll();
-	WiFiClient::stopAllExcept(&client);
-	delay(100);
-
-	String firmware_name(F("/firmware.bin"));
-	String firmware_md5(F("/firmware.bin.md5"));
-	String loader_name(F("/loader.bin"));
-	if (!fwDownloadStreamFile(client, fetch_name, firmware_name))
-		return;
-	if (!fwDownloadStreamFile(client, fetch_md5_name, firmware_md5))
-		return;
-	if (!fwDownloadStreamFile(client, FPSTR(FW_2ND_LOADER_URL), loader_name))
-		return;
-
-		// SPIFFS is deprecated, we know
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-	File fwFile = SPIFFS.open(firmware_name, "r");
-	if (!fwFile)
-	{
-		SPIFFS.remove(firmware_name);
-		SPIFFS.remove(firmware_md5);
-		debug_outln_error(F("Failed reopening fw file.."));
-		return;
-	}
-	size_t fwSize = fwFile.size();
-	MD5Builder md5;
-	md5.begin();
-	md5.addStream(fwFile, fwSize);
-	md5.calculate();
-	fwFile.close();
-	String md5String = md5.toString();
-
-	// Firmware is always at least 128 kB and padded to 16 bytes
-	if (fwSize < (1 << 17) || (fwSize % 16 != 0) || newFwmd5 != md5String)
-	{
-		debug_outln_info(F("FW download failed validation.. deleting"));
-		SPIFFS.remove(firmware_name);
-		SPIFFS.remove(firmware_md5);
-		return;
-	}
-
-	StreamString loaderMD5;
-	if (!fwDownloadStream(client, String(FPSTR(FW_2ND_LOADER_URL)) + F(".md5"), &loaderMD5))
-		return;
-
-	loaderMD5.trim();
-
-	debug_outln_info(F("launching 2nd stage"));
-	if (!launchUpdateLoader(loaderMD5))
-	{
-		debug_outln_error(FPSTR(DBG_TXT_UPDATE_FAILED));
-		display_debug(FPSTR(DBG_TXT_UPDATE), FPSTR(DBG_TXT_UPDATE_FAILED));
-		SPIFFS.remove(firmware_name);
-		SPIFFS.remove(firmware_md5);
-		return;
-	}
-#pragma GCC diagnostic pop
-
-	sensor_restart();
-#endif
-}
-
 static String displayGenerateFooter(unsigned int screen_count)
 {
 	String display_footer;
@@ -6195,10 +6066,6 @@ static void logEnabledAPIs()
 		debug_outln_info(F("custom influx DB"));
 	}
 	debug_outln_info(FPSTR(DBG_TXT_SEP));
-	if (cfg::auto_update)
-	{
-		debug_outln_info(F("Auto-Update active..."));
-	}
 }
 
 static void logEnabledDisplays()
@@ -6229,8 +6096,6 @@ static void setupNetworkTime()
 						{
 							time_t now = time(nullptr);
 							debug_outln_info(F("SNTP synced: "), ctime(&now));
-							twoStageOTAUpdate();
-							last_update_attempt = millis();
 						}
 						sntp_time_set++;
 					});
@@ -6443,7 +6308,7 @@ else if (cfg::ips_read)
 	delay(50);
 
 	starttime = millis(); // store the start time
-	last_update_attempt = time_point_device_start_ms = starttime;
+	time_point_device_start_ms = starttime;
 	last_display_millis = last_scd30_millis = starttime;
 	if (cfg::npm_read)
 	{
@@ -6773,13 +6638,6 @@ void loop(void)
 		if (msSince(time_point_device_start_ms) > DURATION_BEFORE_FORCED_RESTART_MS)
 		{
 			sensor_restart();
-		}
-
-		// time for a OTA attempt?
-		if (msSince(last_update_attempt) > PAUSE_BETWEEN_UPDATE_ATTEMPTS_MS)
-		{
-			twoStageOTAUpdate();
-			last_update_attempt = act_milli;
 		}
 
 		// Resetting for next sampling

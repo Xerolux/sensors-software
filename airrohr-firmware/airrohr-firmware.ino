@@ -677,6 +677,11 @@ IPAddress addr_static_dns;
 
 const char data_first_part[] PROGMEM = "{\"software_version\": \"" SOFTWARE_VERSION_STR "\", \"sensordatavalues\":[";
 const char JSON_SENSOR_DATA_VALUES[] PROGMEM = "sensordatavalues";
+/*****************************************************************
+ * local forward declarations                                    *
+ *****************************************************************/
+// send detailed WiFi failure status to debug
+static void debug_outln_WiFi(wl_status_t wl_status);
 
 /*****************************************************************
  * display values                                                *
@@ -684,6 +689,8 @@ const char JSON_SENSOR_DATA_VALUES[] PROGMEM = "sensordatavalues";
 static void display_debug(const String &text1, const String &text2)
 {
 	debug_outln_info(F("output debug text to displays..."));
+	debug_outln_info(text1);
+	debug_outln_info(text2);
 	if (oled_ssd1306)
 	{
 		oled_ssd1306->clear();
@@ -2873,10 +2880,11 @@ static void wifiConfig()
 static void waitForWifiToConnect(int maxRetries)
 {
 	int retryCount = 0;
-	while ((WiFi.status() != WL_CONNECTED) && (retryCount < maxRetries))
+	wl_status_t wl_status;
+	while (((wl_status = WiFi.status()) != WL_CONNECTED) && (retryCount < maxRetries))
 	{
 		delay(500);
-		debug_out(".", DEBUG_MIN_INFO);
+		debug_outln_WiFi(wl_status);
 		++retryCount;
 	}
 }
@@ -2976,6 +2984,44 @@ static void connectWifi()
 		MDNS.addService("http", "tcp", 80);
 		MDNS.addServiceTxt("http", "tcp", "PATH", "/config");
 	}
+}
+
+/*****************************************************************
+ * log the WiFi status while connecting                          *
+ *****************************************************************/
+static void debug_outln_WiFi(wl_status_t wl_status)
+{
+	const __FlashStringHelper* statusmsg;
+
+	switch(wl_status)
+	{
+	case WL_IDLE_STATUS:
+		statusmsg = F("WiFi IDLE");
+		break;
+	case WL_NO_SSID_AVAIL:
+		statusmsg = F("WRONG|UNAVAIL SSID");
+		break;
+	case WL_SCAN_COMPLETED:
+		statusmsg = F("SCAN COMPLETED");
+		break;
+	case WL_CONNECTED:
+		statusmsg = F("CONNECTED");
+		break;
+	case WL_CONNECT_FAILED:
+		statusmsg = F("CONNECT FAILED");
+		break;
+	case WL_CONNECTION_LOST:
+		statusmsg = F("CONNECTION LOST");
+		break;
+	case WL_DISCONNECTED:
+		statusmsg = F("DISCONNECTED");
+		break;
+	case WL_NO_SHIELD:   // for compatibility with WiFi Shield library
+	default:
+		statusmsg = F("unknown|missing wifi");
+		break;
+	} //swend
+	display_debug(F("WiFi status:"), String(statusmsg));
 }
 
 static WiFiClient *getNewLoggerWiFiClient(const LoggerEntry logger)

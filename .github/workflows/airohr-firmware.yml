@@ -16,7 +16,7 @@ concurrency:
 
 env:
   # PlatformIO version the full build was verified with
-  PLATFORMIO_VERSION: 6.1.19
+  PLATFORMIO_VERSION: 6.2.0
 
 jobs:
   build:

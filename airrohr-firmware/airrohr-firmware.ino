@@ -115,6 +115,7 @@ String SOFTWARE_VERSION(SOFTWARE_VERSION_STR);
 #include "./intl.h"
 
 #include "./utils.h"
+#include "./mqtt_payload.h"
 #include "./sds_watchdog.h"
 #include "defines.h"
 #include "ext_def.h"
@@ -3348,137 +3349,220 @@ static void send_csv(const String &data)
 
 /*****************************************************************
  * Home Assistant MQTT Discovery                                 *
- *****************************************************************/
-static bool haDiscoverySent = false;
+ ****************************************************************/
 
-static void publishHASensor(const char* objectId, const char* name, const char* unit, const char* icon, const char* deviceClass, const String& stateTopic, const char* valueTemplate)
+// one discovered entity; the texts live with the table in flash
+enum HAEntityType : uint8_t { HA_SENSOR, HA_BINARY_SENSOR };
+
+struct HAEntity {
+	const bool* enabled; // config flag that switches the sensor on
+	HAEntityType type;
+	char object_id[13];
+	char name[20];
+	char unit[10]; // empty: no unit
+	char icon[20]; // empty: default icon
+	char device_class[21]; // empty: no device class
+	char key[20]; // key as the firmware emits it
+	char key_fallback[20]; // second key if the sensor variant emits another one
+};
+
+static const bool haAlwaysEnabled = true;
+
+static const HAEntity haEntities[] PROGMEM = {
+	// particle sensors
+	{ &cfg::sds_read, HA_SENSOR, "sds_pm25", "SDS PM2.5", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm25", "SDS_P2", "" },
+	{ &cfg::sds_read, HA_SENSOR, "sds_pm10", "SDS PM10", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm10", "SDS_P1", "" },
+	{ &cfg::ppd_read, HA_SENSOR, "ppd_pm10", "PPD42NS PM10", "", "mdi:weather-dust", "", "P1", "" },
+	{ &cfg::ppd_read, HA_SENSOR, "ppd_pm25", "PPD42NS PM25", "", "mdi:weather-dust", "", "P2", "" },
+	{ &cfg::pms_read, HA_SENSOR, "pms_pm1", "PMS PM1", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm1", "PMS_P0", "" },
+	{ &cfg::pms_read, HA_SENSOR, "pms_pm25", "PMS PM2.5", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm25", "PMS_P2", "" },
+	{ &cfg::pms_read, HA_SENSOR, "pms_pm10", "PMS PM10", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm10", "PMS_P1", "" },
+	{ &cfg::hpm_read, HA_SENSOR, "hpm_pm25", "HPM PM2.5", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm25", "HPM_P2", "" },
+	{ &cfg::hpm_read, HA_SENSOR, "hpm_pm10", "HPM PM10", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm10", "HPM_P1", "" },
+	{ &cfg::npm_read, HA_SENSOR, "npm_pm1", "NPM PM1", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm1", "NPM_P0", "" },
+	{ &cfg::npm_read, HA_SENSOR, "npm_pm25", "NPM PM2.5", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm25", "NPM_P2", "" },
+	{ &cfg::npm_read, HA_SENSOR, "npm_pm10", "NPM PM10", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm10", "NPM_P1", "" },
+	{ &cfg::ips_read, HA_SENSOR, "ips_pm1", "IPS PM1", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm1", "IPS_P0", "" },
+	{ &cfg::ips_read, HA_SENSOR, "ips_pm25", "IPS PM2.5", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm25", "IPS_P2", "" },
+	{ &cfg::ips_read, HA_SENSOR, "ips_pm10", "IPS PM10", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm10", "IPS_P1", "" },
+	{ &cfg::sps30_read, HA_SENSOR, "sps30_pm1", "SPS30 PM1", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm1", "SPS30_P0", "" },
+	{ &cfg::sps30_read, HA_SENSOR, "sps30_pm25", "SPS30 PM2.5", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm25", "SPS30_P2", "" },
+	{ &cfg::sps30_read, HA_SENSOR, "sps30_pm4", "SPS30 PM4", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "", "SPS30_P4", "" },
+	{ &cfg::sps30_read, HA_SENSOR, "sps30_pm10", "SPS30 PM10", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm10", "SPS30_P1", "" },
+	// temperature, humidity, pressure
+	{ &cfg::dht_read, HA_SENSOR, "dht_temp", "DHT Temperatur", "\xc2\xb0" "C", "mdi:thermometer", "temperature", "temperature", "" },
+	{ &cfg::dht_read, HA_SENSOR, "dht_humi", "DHT Luftfeuchte", "%", "mdi:water-percent", "humidity", "humidity", "" },
+	{ &cfg::htu21d_read, HA_SENSOR, "htu21d_temp", "HTU21D Temperatur", "\xc2\xb0" "C", "mdi:thermometer", "temperature", "HTU21D_temperature", "" },
+	{ &cfg::htu21d_read, HA_SENSOR, "htu21d_humi", "HTU21D Luftfeuchte", "%", "mdi:water-percent", "humidity", "HTU21D_humidity", "" },
+	{ &cfg::sht3x_read, HA_SENSOR, "sht3x_temp", "SHT3X Temperatur", "\xc2\xb0" "C", "mdi:thermometer", "temperature", "SHT3X_temperature", "" },
+	{ &cfg::sht3x_read, HA_SENSOR, "sht3x_humi", "SHT3X Luftfeuchte", "%", "mdi:water-percent", "humidity", "SHT3X_humidity", "" },
+	{ &cfg::bmx280_read, HA_SENSOR, "bmx280_temp", "BMX280 Temperatur", "\xc2\xb0" "C", "mdi:thermometer", "temperature", "BME280_temperature", "BMP280_temperature" },
+	{ &cfg::bmx280_read, HA_SENSOR, "bmx280_press", "BMX280 Druck", "hPa", "mdi:gauge", "atmospheric_pressure", "BME280_pressure", "BMP280_pressure" },
+	{ &cfg::bmx280_read, HA_SENSOR, "bme280_humi", "BME280 Luftfeuchte", "%", "mdi:water-percent", "humidity", "BME280_humidity", "" },
+	{ &cfg::bmp_read, HA_SENSOR, "bmp_temp", "BMP Temperatur", "\xc2\xb0" "C", "mdi:thermometer", "temperature", "BMP_temperature", "" },
+	{ &cfg::bmp_read, HA_SENSOR, "bmp_press", "BMP Druck", "hPa", "mdi:gauge", "atmospheric_pressure", "BMP_pressure", "" },
+	{ &cfg::ds18b20_read, HA_SENSOR, "ds18b20_temp", "DS18B20 Temperatur", "\xc2\xb0" "C", "mdi:thermometer", "temperature", "DS18B20_temperature", "" },
+	{ &cfg::scd30_read, HA_SENSOR, "scd30_co2", "SCD30 CO2", "ppm", "mdi:molecule-co2", "carbon_dioxide", "SCD30_co2_ppm", "" },
+	{ &cfg::scd30_read, HA_SENSOR, "scd30_temp", "SCD30 Temperatur", "\xc2\xb0" "C", "mdi:thermometer", "temperature", "SCD30_temperature", "" },
+	{ &cfg::scd30_read, HA_SENSOR, "scd30_humi", "SCD30 Luftfeuchte", "%", "mdi:water-percent", "humidity", "SCD30_humidity", "" },
+	// others
+	{ &cfg::dnms_read, HA_SENSOR, "dnms_noise", "DNMS Laerm", "dB(A)", "mdi:volume-high", "", "DNMS_noise_LAeq", "" },
+	{ &cfg::gps_read, HA_SENSOR, "gps_lat", "GPS Breitengrad", "\xc2\xb0", "mdi:crosshairs-gps", "", "GPS_lat", "" },
+	{ &cfg::gps_read, HA_SENSOR, "gps_lon", "GPS Laengengrad", "\xc2\xb0", "mdi:crosshairs-gps", "", "GPS_lon", "" },
+	{ &cfg::gps_read, HA_SENSOR, "gps_alt", "GPS Hoehe", "m", "mdi:crosshairs-gps", "distance", "GPS_height", "" },
+	{ &haAlwaysEnabled, HA_SENSOR, "signal", "WLAN Signal", "dBm", "mdi:wifi", "signal_strength", "signal", "" },
+	// the SDS011 reports whether it delivered values, so a notification is possible
+	{ &cfg::sds_read, HA_BINARY_SENSOR, "sds_error", "SDS011 Fehler", "", "mdi:alert-circle", "problem", "sds_ok", "" },
+};
+
+constexpr const unsigned long MQTT_RECONNECT_INTERVAL_MS = 30 * 1000;
+static unsigned long lastMQTTReconnectAttempt = -(unsigned long)MQTT_RECONNECT_INTERVAL_MS; // due right after boot
+
+// publishes a payload of any size: the payload goes straight to the socket,
+// so the PubSubClient buffer only has to hold the topic
+static bool mqttPublish(const String& topic, const String& payload, const bool retained)
 {
-	String discoveryTopic = String(F("homeassistant/sensor/")) + esp_chipid + F("/") + objectId + F("/config");
-	JsonDocument doc;
-	doc[F("name")] = name;
-	doc[F("uniq_id")] = String(esp_chipid) + "_" + objectId;
-	doc[F("stat_t")] = stateTopic;
-	doc[F("val_tpl")] = valueTemplate;
-	doc[F("unit_of_meas")] = unit;
-	doc[F("state_class")] = F("measurement");
-	if (strlen(icon) > 0)
+	const size_t len = payload.length();
+	if (!mqttClient.beginPublish(topic.c_str(), len, retained))
 	{
-		doc[F("icon")] = icon;
+		return false;
 	}
-	if (strlen(deviceClass) > 0)
+	size_t sent = 0;
+	while (sent < len)
 	{
-		doc[F("device_class")] = deviceClass;
+		const size_t chunk = (len - sent < 128) ? len - sent : 128;
+		const size_t written = mqttClient.write(reinterpret_cast<const uint8_t*>(payload.c_str()) + sent, chunk);
+		if (written == 0)
+		{
+			break;
+		}
+		sent += written;
 	}
-	JsonObject dev = doc[F("dev")].to<JsonObject>();
-	dev[F("name")] = String(F("airRohr ")) + esp_chipid;
-	dev[F("mf")] = F("Sensor.Community");
-	dev[F("mdl")] = F("airRohr");
-	JsonArray ids = dev[F("ids")].to<JsonArray>();
-	ids.add(esp_chipid);
+	mqttClient.endPublish();
+	return sent == len;
+}
+
+static bool publishHAEntity(unsigned int i)
+{
+	HAEntity e;
+	memcpy_P(&e, &haEntities[i], sizeof(e));
+	if (!*e.enabled)
+	{
+		return true; // sensor switched off: no entity for it
+	}
 
 	String payload;
-	serializeJson(doc, payload);
-	mqttClient.publish(discoveryTopic.c_str(), payload.c_str(), true);
-	delay(30);
+	payload.reserve(MED_STR);
+	payload += F("{\"name\":\"");
+	payload += e.name;
+	payload += F("\",\"uniq_id\":\"");
+	payload += esp_chipid;
+	payload += '_';
+	payload += e.object_id;
+	payload += F("\",\"stat_t\":\"");
+	payload += cfg::topic_mqtt;
+	payload += F("\",\"val_tpl\":\"");
+	if (e.type == HA_BINARY_SENSOR)
+	{
+		payload += F("{{ 'on' if value_json.");
+		payload += e.key;
+		payload += F(" == '0' else 'off' }}\",\"payload_on\":\"on\",\"payload_off\":\"off\"");
+	}
+	else
+	{
+		payload += F("{{ value_json.");
+		payload += e.key;
+		if (e.key_fallback[0])
+		{
+			payload += F(" | default(value_json.");
+			payload += e.key_fallback;
+			payload += ')';
+		}
+		payload += F(" | default('unknown') }}\",\"unit_of_meas\":\"");
+		payload += e.unit;
+		payload += F("\",\"state_class\":\"measurement\"");
+	}
+	if (e.icon[0])
+	{
+		payload += F(",\"icon\":\"");
+		payload += e.icon;
+		payload += '"';
+	}
+	if (e.device_class[0])
+	{
+		payload += F(",\"device_class\":\"");
+		payload += e.device_class;
+		payload += '"';
+	}
+	payload += F(",\"dev\":{\"name\":\"airRohr ");
+	payload += esp_chipid;
+	payload += F("\",\"mf\":\"Sensor.Community\",\"mdl\":\"airRohr\",\"ids\":[\"");
+	payload += esp_chipid;
+	payload += F("\"]}}");
+
+	String topic(F("homeassistant/"));
+	topic += (e.type == HA_BINARY_SENSOR) ? F("binary_sensor/") : F("sensor/");
+	topic += esp_chipid;
+	topic += '/';
+	topic += e.object_id;
+	topic += F("/config");
+	return mqttPublish(topic, payload, true);
 }
 
 static void sendHomeAssistantDiscovery()
 {
-	if (!cfg::send2mqtt || !cfg::homeassistant_discovery || !mqttConnected)
+	if (!cfg::homeassistant_discovery || !mqttConnected)
 	{
 		return;
 	}
 
 	debug_outln_info(F("Sending Home Assistant Discovery..."));
+	for (unsigned int i = 0; i < sizeof(haEntities) / sizeof(haEntities[0]); ++i)
+	{
+		if (!publishHAEntity(i))
+		{
+			debug_outln_error(F("Home Assistant Discovery: publishing failed"));
+			return;
+		}
+		delay(30);
+	}
+	debug_outln_info(F("Home Assistant Discovery sent"));
+}
 
-	String stateTopic = String(cfg::topic_mqtt);
-
+/*****************************************************************
+ * MQTT: state payload                                           *
+ * {"value_type":"K","value":"V"} pairs become "K":"V"           *
+ ****************************************************************/
+static String mqttStatePayload(const String& data)
+{
+	String payload;
+	payload.reserve(data.length() / 2 + 24);
+	payload += '{';
+	bool first = true;
+	mqttForEachMeasurement(data.c_str(), [&payload, &first](const char* key, const char* value) {
+		if (!first)
+		{
+			payload += ',';
+		}
+		first = false;
+		payload += '"';
+		payload += key;
+		payload += F("\":\"");
+		payload += value;
+		payload += '"';
+	});
 	if (cfg::sds_read)
 	{
-		publishHASensor("sds_pm25", "SDS PM2.5", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm25", stateTopic, "{{ value_json.SDS_P2 | default('unknown') }}");
-		publishHASensor("sds_pm10", "SDS PM10", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm10", stateTopic, "{{ value_json.SDS_P1 | default('unknown') }}");
+		if (!first)
+		{
+			payload += ',';
+		}
+		payload += F("\"sds_ok\":\"");
+		payload += sdsWatchdog.ok() ? '1' : '0';
+		payload += '"';
 	}
-	if (cfg::pms_read)
-	{
-		publishHASensor("pms_pm1", "PMS PM1", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm1", stateTopic, "{{ value_json.PMS_P0 | default('unknown') }}");
-		publishHASensor("pms_pm25", "PMS PM2.5", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm25", stateTopic, "{{ value_json.PMS_P2 | default('unknown') }}");
-		publishHASensor("pms_pm10", "PMS PM10", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm10", stateTopic, "{{ value_json.PMS_P1 | default('unknown') }}");
-	}
-	if (cfg::hpm_read)
-	{
-		publishHASensor("hpm_pm25", "HPM PM2.5", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm25", stateTopic, "{{ value_json.HPM_P2 | default('unknown') }}");
-		publishHASensor("hpm_pm10", "HPM PM10", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm10", stateTopic, "{{ value_json.HPM_P1 | default('unknown') }}");
-	}
-	if (cfg::npm_read)
-	{
-		publishHASensor("npm_pm1", "NPM PM1", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm1", stateTopic, "{{ value_json.NPM_P0 | default('unknown') }}");
-		publishHASensor("npm_pm25", "NPM PM2.5", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm25", stateTopic, "{{ value_json.NPM_P2 | default('unknown') }}");
-		publishHASensor("npm_pm10", "NPM PM10", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm10", stateTopic, "{{ value_json.NPM_P1 | default('unknown') }}");
-	}
-	if (cfg::ips_read)
-	{
-		publishHASensor("ips_pm1", "IPS PM1", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm1", stateTopic, "{{ value_json.IPS_P0 | default('unknown') }}");
-		publishHASensor("ips_pm25", "IPS PM2.5", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm25", stateTopic, "{{ value_json.IPS_P2 | default('unknown') }}");
-		publishHASensor("ips_pm10", "IPS PM10", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm10", stateTopic, "{{ value_json.IPS_P1 | default('unknown') }}");
-	}
-	if (cfg::sps30_read)
-	{
-		publishHASensor("sps30_pm1", "SPS30 PM1", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm1", stateTopic, "{{ value_json.SPS30_P0 | default('unknown') }}");
-		publishHASensor("sps30_pm25", "SPS30 PM2.5", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm25", stateTopic, "{{ value_json.SPS30_P2 | default('unknown') }}");
-		publishHASensor("sps30_pm4", "SPS30 PM4", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm10", stateTopic, "{{ value_json.SPS30_P4 | default('unknown') }}");
-		publishHASensor("sps30_pm10", "SPS30 PM10", "\xc2\xb5g/m\xc2\xb3", "mdi:weather-dust", "pm10", stateTopic, "{{ value_json.SPS30_P1 | default('unknown') }}");
-	}
-	if (cfg::dht_read)
-	{
-		publishHASensor("dht_temp", "DHT Temperatur", "\xc2\xb0""C", "mdi:thermometer", "temperature", stateTopic, "{{ value_json.DHT_T | default('unknown') }}");
-		publishHASensor("dht_humi", "DHT Luftfeuchte", "%", "mdi:water-percent", "humidity", stateTopic, "{{ value_json.DHT_H | default('unknown') }}");
-	}
-	if (cfg::htu21d_read)
-	{
-		publishHASensor("htu21d_temp", "HTU21D Temperatur", "\xc2\xb0""C", "mdi:thermometer", "temperature", stateTopic, "{{ value_json.HTU21D_T | default('unknown') }}");
-		publishHASensor("htu21d_humi", "HTU21D Luftfeuchte", "%", "mdi:water-percent", "humidity", stateTopic, "{{ value_json.HTU21D_H | default('unknown') }}");
-	}
-	if (cfg::sht3x_read)
-	{
-		publishHASensor("sht3x_temp", "SHT3X Temperatur", "\xc2\xb0""C", "mdi:thermometer", "temperature", stateTopic, "{{ value_json.SHT3X_T | default('unknown') }}");
-		publishHASensor("sht3x_humi", "SHT3X Luftfeuchte", "%", "mdi:water-percent", "humidity", stateTopic, "{{ value_json.SHT3X_H | default('unknown') }}");
-	}
-	if (cfg::bmx280_read)
-	{
-		publishHASensor("bmx280_temp", "BMX280 Temperatur", "\xc2\xb0""C", "mdi:thermometer", "temperature", stateTopic, "{{ value_json.BMX280_T | default('unknown') }}");
-		publishHASensor("bmx280_press", "BMX280 Druck", "hPa", "mdi:gauge", "atmospheric_pressure", stateTopic, "{{ value_json.BMX280_P | default('unknown') }}");
-		publishHASensor("bme280_humi", "BME280 Luftfeuchte", "%", "mdi:water-percent", "humidity", stateTopic, "{{ value_json.BME280_H | default('unknown') }}");
-	}
-	if (cfg::bmp_read)
-	{
-		publishHASensor("bmp_temp", "BMP Temperatur", "\xc2\xb0""C", "mdi:thermometer", "temperature", stateTopic, "{{ value_json.BMP_T | default('unknown') }}");
-		publishHASensor("bmp_press", "BMP Druck", "hPa", "mdi:gauge", "atmospheric_pressure", stateTopic, "{{ value_json.BMP_P | default('unknown') }}");
-	}
-	if (cfg::ds18b20_read)
-	{
-		publishHASensor("ds18b20_temp", "DS18B20 Temperatur", "\xc2\xb0""C", "mdi:thermometer", "temperature", stateTopic, "{{ value_json.DS18B20_T | default('unknown') }}");
-	}
-	if (cfg::scd30_read)
-	{
-		publishHASensor("scd30_co2", "SCD30 CO2", "ppm", "mdi:molecule-co2", "carbon_dioxide", stateTopic, "{{ value_json.SCD30_CO2 | default('unknown') }}");
-		publishHASensor("scd30_temp", "SCD30 Temperatur", "\xc2\xb0""C", "mdi:thermometer", "temperature", stateTopic, "{{ value_json.SCD30_T | default('unknown') }}");
-		publishHASensor("scd30_humi", "SCD30 Luftfeuchte", "%", "mdi:water-percent", "humidity", stateTopic, "{{ value_json.SCD30_H | default('unknown') }}");
-	}
-	if (cfg::dnms_read)
-	{
-		publishHASensor("dnms_noise", "DNMS Laerm", "dB(A)", "mdi:volume-high", "", stateTopic, "{{ value_json.DNMS_LA | default('unknown') }}");
-	}
-	if (cfg::gps_read)
-	{
-		publishHASensor("gps_lat", "GPS Breitengrad", "\xc2\xb0", "mdi:crosshairs-gps", "", stateTopic, "{{ value_json.GPS_lat | default('unknown') }}");
-		publishHASensor("gps_lon", "GPS Laengengrad", "\xc2\xb0", "mdi:crosshairs-gps", "", stateTopic, "{{ value_json.GPS_lon | default('unknown') }}");
-		publishHASensor("gps_alt", "GPS Hoehe", "m", "mdi:crosshairs-gps", "distance", stateTopic, "{{ value_json.GPS_alt | default('unknown') }}");
-	}
-
-	publishHASensor("signal", "WLAN Signal", "dBm", "mdi:wifi", "signal_strength", stateTopic, "{{ value_json.signal | default('unknown') }}");
-
-	haDiscoverySent = true;
-	debug_outln_info(F("Home Assistant Discovery sent"));
+	payload += '}';
+	return payload;
 }
 
 static void sendMQTTData(const String& data)
@@ -3488,35 +3572,12 @@ static void sendMQTTData(const String& data)
 		return;
 	}
 
-	JsonDocument json2data;
-	DeserializationError err = deserializeJson(json2data, data);
-	if (err)
+	if (!mqttPublish(cfg::topic_mqtt, mqttStatePayload(data), false))
 	{
-		debug_outln_error(F("MQTT: JSON parse failed"));
+		debug_outln_error(F("MQTT: publishing data failed"));
 		return;
 	}
-
-	String payload;
-	serializeJson(json2data[FPSTR(JSON_SENSOR_DATA_VALUES)], payload);
-
-	String topic = String(cfg::topic_mqtt);
-
-	JsonDocument outDoc;
-	for (JsonObject measurement : json2data[FPSTR(JSON_SENSOR_DATA_VALUES)].as<JsonArray>())
-	{
-		outDoc[measurement["value_type"].as<const char*>()] = measurement["value"];
-	}
-	outDoc[F("signal")] = String(last_signal_strength);
-
-	String finalPayload;
-	serializeJson(outDoc, finalPayload);
-
-	mqttClient.publish(topic.c_str(), finalPayload.c_str());
 	debug_outln_info(F("MQTT data sent"));
-}
-
-static void mqttCallback(char* topic, byte* payload, unsigned int length)
-{
 }
 
 static void reconnectMQTT()
@@ -3525,6 +3586,11 @@ static void reconnectMQTT()
 	{
 		return;
 	}
+	if (msSince(lastMQTTReconnectAttempt) < MQTT_RECONNECT_INTERVAL_MS)
+	{
+		return; // not before the reconnect interval is over
+	}
+	lastMQTTReconnectAttempt = millis();
 
 	debug_outln_info(F("Connecting to MQTT..."));
 	String clientId = String(F("airrohr_")) + esp_chipid;
@@ -3532,16 +3598,12 @@ static void reconnectMQTT()
 	{
 		debug_outln_info(F("MQTT connected"));
 		mqttConnected = true;
-		if (cfg::homeassistant_discovery && !haDiscoverySent)
-		{
-			sendHomeAssistantDiscovery();
-		}
+		sendHomeAssistantDiscovery(); // again after every reconnect
 	}
 	else
 	{
-		debug_outln_error(F("MQTT connection failed, rc="));
-		debug_outln_error(F("MQTT connection failed, rc="));
-		debug_outln_info(String(mqttClient.state()));
+		debug_outln_error(F("MQTT connection failed."));
+		debug_outln_info(F("MQTT state: "), String(mqttClient.state()));
 		mqttConnected = false;
 	}
 }
@@ -6372,8 +6434,9 @@ else if (cfg::ips_read)
 	{
 		debug_outln_info(F("Setting up MQTT..."));
 		mqttClient.setServer(cfg::host_mqtt, cfg::port_mqtt);
-		mqttClient.setCallback(mqttCallback);
 		mqttClient.setClient(mqttWifiClient);
+		mqttClient.setKeepAlive(60);
+		mqttClient.setSocketTimeout(5);
 		reconnectMQTT();
 	}
 
@@ -6531,13 +6594,15 @@ void loop(void)
 	{
 		if (!mqttClient.connected())
 		{
-			mqttConnected = false;
-			haDiscoverySent = false;
-			reconnectMQTT();
+			mqttConnected = false; // the discovery is re-sent after reconnecting
 		}
 		else
 		{
 			mqttClient.loop();
+		}
+		if (!mqttConnected)
+		{
+			reconnectMQTT();
 		}
 	}
 

@@ -65,7 +65,7 @@ th{color:var(--muted);font-weight:600}\
 input[type=text],input[type=password],input[type=number],select{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}\
 input[type=text]:focus,input[type=password]:focus,input[type=number]:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}\
 input[type=checkbox]{margin:0 6px 0 0;vertical-align:middle}\
-.b{display:inline-block;padding:10px 16px;border-radius:10px;background:var(--accent-soft);color:var(--accent);text-decoration:none;font-weight:600}\
+.b{display:inline-block;padding:9px 15px;border:1px solid var(--accent);border-radius:10px;background:var(--accent-soft);color:var(--accent);text-decoration:none;font-weight:600}\
 .btn,.s_green,input[type=submit]{display:inline-block;width:auto;padding:12px 16px;border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer;text-align:center}\
 .btn:hover,.s_green:hover,input[type=submit]:hover{background:var(--accent-2)}\
 .btn[disabled]{opacity:.5;cursor:not-allowed}\

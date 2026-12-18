@@ -41,9 +41,18 @@ jobs:
           python3 -m pip install --upgrade pip
           pip3 install platformio==${{ env.PLATFORMIO_VERSION }}
           platformio --version
+      - name: Determine build environments
+        id: envs
+        # all languages for master and beta branches, the default environments for pull requests and feature branches
+        run: |
+          if [[ "${{ github.event_name }}" == "push" && ( "${{ github.ref_name }}" == "master" || "${{ github.ref_name }}" == beta* ) ]]; then
+            echo "args=" >> "$GITHUB_OUTPUT"
+          else
+            echo "args=-e nodemcuv2 -e nodemcuv2_en" >> "$GITHUB_OUTPUT"
+          fi
       - name: Run airrohr-firmware builds
         run: |
-          cd airrohr-firmware && pwd && ls -l && platformio run && ls -l builds/
+          cd airrohr-firmware && pwd && ls -l && platformio run ${{ steps.envs.outputs.args }} && ls -l builds/
       - name: Tar Results
         run: |
           tar czvf airrohr-firmware-builds.tar.gz -C airrohr-firmware/builds/ .

@@ -124,11 +124,58 @@ function table(limit=rows.length){
  let titles=['Zeitpunkt',...names.map((n,i)=>n+' ('+units[i]+')')]
  return [titles,...rows.slice(-limit).reverse().map(o=>[new Date(o.t).toLocaleString('de-DE'),...o.v.map(fmt)])]
 }
+let detailsRequest=0, detailsKey
+async function loadDetails(){
+ const section=$('#sensors'),target=$('#readings')
+ const show=mode==='live'&&(location.hash==='#data'||location.pathname==='/values')
+ section.hidden=!show
+ if(!show)return
+ if(location.hash==='#data')$('#data').before(section)
+ else $('.lower').before(section)
+ const key=last?.t||'start'
+ if(detailsKey===key)return
+ detailsKey=key
+ const request=++detailsRequest
+ try{
+  // Use the firmware's computed values and sensor units without copying its formulas.
+  const res=await fetch('/values?classic=1',{cache:'no-store'})
+  if(!res.ok)throw Error()
+  const doc=new DOMParser().parseFromString(await res.text(),'text/html')
+  const groups=new Map()
+  for(const row of doc.querySelectorAll('table.v tbody tr')){
+   if(row.cells.length!==3)continue
+   const [sensor,param,value]=Array.from(row.cells,c=>c.textContent.trim())
+   if(!groups.has(sensor))groups.set(sensor,[])
+   groups.get(sensor).push([param,value])
+  }
+  if(!groups.size)throw Error()
+  if(request!==detailsRequest)return
+  target.replaceChildren()
+  for(const [name,entries] of groups){
+   const group=document.createElement('div'),heading=document.createElement('h3')
+   heading.textContent=name
+   group.append(heading)
+   for(const [label,value] of entries){
+    const line=document.createElement('div'),b=document.createElement('b')
+    line.className='line';b.textContent=value;line.append(label,b);group.append(line)
+   }
+   target.append(group)
+  }
+ }catch{
+  if(request!==detailsRequest)return
+  detailsKey=null
+  const link=document.createElement('a')
+  link.href='/values?classic=1';link.textContent='Sensorliste erneut öffnen'
+  target.replaceChildren(link)
+ }
+}
 function page(){
  let id=['data','system'].includes(location.hash.slice(1))?location.hash.slice(1):'overview'
  all('nav a').forEach(e=>{let key=e.hash.slice(1);e.classList.toggle('on',key===id);$(e.hash).hidden=key!==id})
  if(id==='data')$('#table').innerHTML=(rows.length>300?'<p>Die letzten 300 Messungen · CSV enthält alle Werte.</p>':'')+'<table>'+table(300).map((row,i)=>'<tr>'+row.map(v=>i?'<td>'+v+'</td>':'<th>'+v+'</th>').join('')+'</tr>').join('')+'</table>'
  if(id==='overview')chart()
+ if(id!=='system')loadDetails()
+ else $('#sensors').hidden=true
 }
 window.onhashchange=()=>{page();window.scrollTo(0,0)}
 $('#export').onclick=()=>{
@@ -222,8 +269,17 @@ async function refresh(){
   $('#notice').textContent=''
   $('#source').classList.remove('off')
   if(!sample.raw.length||sample.seq===0){
+   rows=[];last=null
+   $('.cards').innerHTML=names.map((n,k)=>`<button class="card" disabled style="--tone:${colors[k]}"><div class="key"><i>${icon(icons[k])}</i>${n}</div><div class="value">–<small>${units[k]}</small></div></button>`).join('')
+   $('#stamp').textContent=sample.fw
+   $('#graph').textContent='Der Verlauf beginnt mit der ersten Messung.'
+   lines('#status',[['Sensor-ID',sample.device,'cpu'],['Firmware',sample.fw,'cpu'],['Messungen',0,'chart']])
+   lines('#info',[['Sensor-ID',sample.device],['Firmware',sample.fw]])
+   page()
    $('#source b').textContent='Warte auf Messung'
-   $('#notice').textContent='Der Sensor startet. Die erste Messung erscheint automatisch.'
+   const seconds=-Number(sample.age)
+   $('#notice').textContent=seconds>0?'Erste Messung voraussichtlich um '+time(Date.now()+seconds*1000)+' Uhr.':'Die erste Messung erscheint automatisch.'
+   if(seconds>0&&seconds<60)setTimeout(()=>{if(!document.hidden&&!last)refresh()},(seconds+2)*1000)
    return
   }
   if(last&&sample.device===last.device&&sample.seq===last.seq&&Math.abs(sample.t-last.t)<3000){

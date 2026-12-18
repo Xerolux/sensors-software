@@ -58,7 +58,7 @@
 #include <pgmspace.h>
 
 // increment on change
-#define SOFTWARE_VERSION_STR "NRZ-2026-136-B3"
+#define SOFTWARE_VERSION_STR "NRZ-2026-136-B4"
 String SOFTWARE_VERSION(SOFTWARE_VERSION_STR);
 
 /*****************************************************************
@@ -1582,6 +1582,13 @@ static void sendHttpRedirect()
 /*****************************************************************
  * Webserver root: show all options                              *
  *****************************************************************/
+static void send_dashboard()
+{
+	server.sendHeader(F("Content-Encoding"), F("gzip"));
+	server.sendHeader(F("Cache-Control"), F("private, no-cache"));
+	server.send_P(200, TXT_CONTENT_TYPE_TEXT_HTML, DASHBOARD_GZ, sizeof(DASHBOARD_GZ) - 1);
+}
+
 static void webserver_root()
 {
 	if (WiFi.status() != WL_CONNECTED)
@@ -1598,9 +1605,7 @@ static void webserver_root()
 		// Keep the captive portal and the authenticated, no-JS UI available.
 		if (!wificonfig_loop && !server.hasArg(F("classic")))
 		{
-			server.sendHeader(F("Content-Encoding"), F("gzip"));
-			server.sendHeader(F("Cache-Control"), F("private, no-cache"));
-			server.send_P(200, TXT_CONTENT_TYPE_TEXT_HTML, DASHBOARD_GZ, sizeof(DASHBOARD_GZ) - 1);
+			send_dashboard();
 			return;
 		}
 
@@ -2214,6 +2219,12 @@ static void webserver_values()
 	if (WiFi.status() != WL_CONNECTED)
 	{
 		sendHttpRedirect();
+		return;
+	}
+
+	if (!wificonfig_loop && !server.hasArg(F("classic")))
+	{
+		send_dashboard();
 		return;
 	}
 

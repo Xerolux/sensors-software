@@ -25,6 +25,19 @@
 
 **Korrekturen an der Spezifikation, die beim Schreiben des Plans entstanden sind** (Task 0): 30 statt 28 Build-Envs; G3 ist im Code bereits vorhanden (es wird nur die Rückschreibung der intakten Konfiguration ergänzt); `/update` bekommt einen eigenen Handler nach dem Vorbild von `ESP8266HTTPUpdateServer` (gleiches Feld `firmware`), weil die Core-Klasse weder den SDS011 vor dem Flashen stoppen kann noch die Passwort-Prüfung von `/config` abbildet; O1 nutzt `F()` statt der RAM-Literale `FPSTR("…")` des PRs; U5 sind neun statt sechs `INTL_*`-Schlüssel.
 
+**Abweichungen vom Plan bei der Umsetzung (18.12.2026):**
+
+- CI baut mit PlatformIO 6.2.0 und Python 3.13 (die neueste von PlatformIO deklarierte Version); lokal wurde mit 6.1.19 gebaut, 6.2.0 in einer Wegwerf-Umgebung verifiziert.
+- PlatformIO erzeugt die Prototypen der `.ino` nicht mit ctags, sondern mit einem festen regulären Ausdruck (`platformio/builder/tools/PIOino.py`): Eine Funktion bekommt nur dann einen Prototyp, wenn ihre Signatur am Zeilenanfang steht und nur aus Buchstaben, Ziffern und `& * , . [ ]` besteht. Außerdem dürfen Signaturen keine Typen verwenden, die erst später im Sketch definiert sind.
+- Task 9: Der SPS30-Block umfasst 22 Zeilen (mit zwei Leerzeilen), `static String NPM_temp_humi()` trägt im Original ein Leerzeichen am Ende, `screens` wird erst nach `screen_count` deklariert.
+- Task 11: `kMqttSkipKeys[][10]` (für `min_micro`/`max_micro`); `HAEntityType type` ohne `const`, sonst ist `HAEntity e;` kein gültiges Konstrukt; `publishHAEntity(unsigned int i)` statt `const HAEntity&`, weil der automatische Prototyp oben im Sketch steht; `mqttStatePayload` schließt das Objekt in `{ }` ein (vom Host-Test aufgedeckt, ohne die Klammern wäre es kein gültiges JSON). Host-Test: 18 Prüfungen statt 19.
+- Task 12: Zeitstempel mit `act_milli` statt `millis()`, weil `msSince()` mit `act_milli` rechnet und der erste Vergleich sonst unterläuft.
+- Task 13: Zusätzlich der Block „Auto-Update active…“ am Ende von `setup()` entfernt.
+- Task 14: Nur eine Temperatur-Kachel (im Plan doppelt); Luftdruck wird von Pa in hPa umgerechnet; Einheiten als neue Konstanten `WEB_UNIT_*` (es gibt keine `UNIT_*` in den Sprachdateien); Anführungszeichen in der Schriftart maskiert; `.c` gestaltet; der „Zurück“-Button bekommt einen Rahmen, damit er im Hellmodus sichtbar bleibt (Ergebnis der Sichtprüfung).
+- Nachtrag: `readme.md` enthält einen kurzen Abschnitt zum Fork (einmaliges Flashen per USB wegen des Flash-Layouts).
+- Task 13 Nachtrag (Review): Jeder Upload meldet sich mit seinem eigenen Request an (`fwUpdateAuthenticated` wird beim Auswerten zurückgesetzt). Das hochgeladene Bild muss den Loader im ersten Sektor vor der App tragen (`fwUpdateImageValid()`), denn der Core 3.x kopiert es beim nächsten Start an den Flash-Anfang: `firmware.bin` bzw. `latest_de.bin` von PlatformIO erfüllt das, reine App-Dateien nicht und würden den Sensor am Start hindern. Leere Uploads weist schon der Core ab (`UPDATE_ERROR_NO_DATA`).
+- Nachtrag USB-Flash mit Konfiguration (Wunsch von Basti): `tools/make_config.py` schreibt aus einer lesbaren `settings.txt` die `data/config.json` (79 Schlüssel, Zeiten in Sekunden wie auf der Seite, Längenprüfung); `tools/merge_flash_image.py` setzt Loader+Firmware (0x0) und Dateisystem (0x300000) zu einem Bild für Flash-Tools zusammen; `data/` ist in `.gitignore`, Abschnitt im readme. `pio run --project-option` gibt es in PlatformIO 6.1.19 und 6.2.0 nicht, deshalb der Standardweg über `data/`. Dateien mit Passwörtern liegen außerhalb des Repos (Sicherungsordner des Sensors).
+
 **Geteilte Namen (Interfaces zwischen den Tasks):**
 
 | Name | definiert in | verwendet in |
@@ -47,7 +60,7 @@
 **Files:**
 - Modify: `docs/superpowers/specs/2026-12-18-fork-refresh-design.md`
 
-- [ ] **Step 1: Fünf Zeilen der Spezifikation anpassen**
+- [x] **Step 1: Fünf Zeilen der Spezifikation anpassen**
 
 a) §3 und §14 und §4: „28 Envs" → „30 Envs" (dreimal: Zeilen „Ein Job. Push auf master/beta*: alle 28 Envs.", „Alle 28 Envs | grün; Loader baut lokal").
 b) §6 „Soll", dritter Spiegelstrich: ersetzen durch
@@ -57,7 +70,7 @@ c) §9 Zeile G3: ersetzen durch
 d) §11 U5: „sechs neue `INTL_*`-Schlüssel" → „neun neue `INTL_*`-Schlüssel".
 e) §10 erster Spiegelstrich: „(etwa 150 Zeilen in `airrohr-firmware.ino`, `defines.h`, `ext_def.h`)" → „(59 Zeilen in `airrohr-firmware.ino`, `defines.h`, `airrohr-cfg.h.py`; ausgenommen sind 9 Zeilen mit geänderten String-Literalen und 14 Zeilen, deren Einrückung aus einer Strukturänderung des Forks folgt)".
 
-- [ ] **Step 2: Commit**
+- [x] **Step 2: Commit**
 
 ```bash
 git add docs/superpowers/specs/2026-12-18-fork-refresh-design.md && git commit -m "docs: correct spec findings from writing the plan"
@@ -71,7 +84,7 @@ git add docs/superpowers/specs/2026-12-18-fork-refresh-design.md && git commit -
 - Modify: `airrohr-firmware/airrohr-firmware.ino`, `airrohr-firmware/defines.h`, `airrohr-firmware/airrohr-cfg.h.py`
 - Create (außerhalb des Repos): `scratch-plan/revert_ws.py`
 
-- [ ] **Step 1: Baseline-Build und md5**
+- [x] **Step 1: Baseline-Build und md5**
 
 Run (in `airrohr-firmware`):
 ```bash
@@ -79,7 +92,7 @@ Run (in `airrohr-firmware`):
 ```
 Expected: `[SUCCESS]` und `<md5>  .pio/build/nodemcuv2/firmware.bin`.
 
-- [ ] **Step 2: Skript schreiben**
+- [x] **Step 2: Skript schreiben**
 
 `scratch-plan/revert_ws.py`:
 ```python
@@ -124,7 +137,7 @@ for path in FILES:
     print(f"{path}: {applied} reverted, {skipped} skipped")
 ```
 
-- [ ] **Step 3: Ausführen und prüfen**
+- [x] **Step 3: Ausführen und prüfen**
 
 Run (in `…\fab5ebeb-…\f92739c327f0`):
 ```bash
@@ -133,7 +146,7 @@ cd sensors-software && git diff --stat && echo "--- ignoring whitespace:" && git
 ```
 Expected: `.ino: 55 reverted, 23 skipped`, `defines.h: 3 reverted, 0 skipped`, `cfg.h.py: 1 reverted, 0 skipped`; `git diff -w --stat` gibt nichts aus.
 
-- [ ] **Step 4: Binär-Identität**
+- [x] **Step 4: Binär-Identität**
 
 Run (in `airrohr-firmware`):
 ```bash
@@ -141,7 +154,7 @@ Run (in `airrohr-firmware`):
 ```
 Expected: identische md5-Werte. Sind sie verschieden: `git checkout -- airrohr-firmware` und Task melden, nicht commiten.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add -A airrohr-firmware && git commit -m "style: revert whitespace-only reformatting against upstream"
@@ -154,7 +167,7 @@ git add -A airrohr-firmware && git commit -m "style: revert whitespace-only refo
 **Files:**
 - Modify: `airrohr-firmware/airrohr-firmware.ino` (`setup_webserver`, `loop`), `airrohr-firmware/utils.cpp` (`popLines`), `airrohr-firmware/html-content.h`
 
-- [ ] **Step 1: Änderungen**
+- [x] **Step 1: Änderungen**
 
 a) `setup_webserver()`: die Zeile `//server.addHandler( new AllRequestHandler());` und die folgende Leerzeile löschen.
 b) `loop()`: `RESERVE_STRING(data, LARGE_STR);` → `RESERVE_STRING(data, XLARGE_STR);`
@@ -172,7 +185,7 @@ d) `html-content.h`, `WEB_PAGE_HEADER_HEAD`:
 <link rel='stylesheet' href='" STATIC_PREFIX "?r=css&amp;v=" SOFTWARE_VERSION_STR "'>\
 ```
 
-- [ ] **Step 2: Bauen und Commit**
+- [x] **Step 2: Bauen und Commit**
 
 Run: Build wie oben. Expected: `[SUCCESS]`.
 ```bash
@@ -186,7 +199,7 @@ git add -A airrohr-firmware && git commit -m "perf: reserve data string and log 
 **Files:**
 - Modify: `airrohr-firmware/platformio.ini`, `airrohr-firmware/platformio_script.py`, `airrohr-update-loader/platformio.ini`, `airrohr-update-loader/platformio_script.py` (Symlink → echte Datei), `.gitmodules`, `airrohr-firmware/Contributing.md`
 
-- [ ] **Step 1: `platformio.ini`**
+- [x] **Step 1: `platformio.ini`**
 
 `lib_deps_external` komplett ersetzen durch:
 ```ini
@@ -207,7 +220,7 @@ lib_deps_external =
 `board_build.ldscript = eagle.flash.4m3m.ld` (in `[common]`) → `board_build.ldscript = eagle.flash.4m1m.ld`.
 `# This release is reflecting the Arduino Core 2.7.4 release` → `# This release is reflecting the Arduino Core 3.1.2 release`.
 
-- [ ] **Step 2: `platformio_script.py` (Firmware) komplett neu**
+- [x] **Step 2: `platformio_script.py` (Firmware) komplett neu**
 
 ```python
 Import("env")
@@ -242,7 +255,7 @@ def after_build(source, target, env):
 env.AddPostAction("$BUILD_DIR/firmware.bin", after_build)
 ```
 
-- [ ] **Step 3: Update-Loader reparieren (nur lokaler Build)**
+- [x] **Step 3: Update-Loader reparieren (nur lokaler Build)**
 
 `airrohr-update-loader/platformio.ini`: `lang = loader` → `custom_lang = loader`.
 `airrohr-update-loader/platformio_script.py`: Datei komplett ersetzen (der Git-Symlink wird eine echte Datei):
@@ -259,7 +272,7 @@ with open(_shared) as _f:
 ```
 `.gitmodules`: den Block `[submodule "esp8266-arduino/ppd42ns-wificonfig-ppd-sds-dht/lib/TinyGPSPlus"]` mit seinen drei Zeilen und der Leerzeile davor löschen.
 
-- [ ] **Step 4: `Contributing.md`**
+- [x] **Step 4: `Contributing.md`**
 
 Im Abschnitt „Build using Arduino IDE" ersetzen:
 `* [Arduino IDE](https://www.arduino.cc/en/Main/Software)  (Version 1.8.10) (GNU Lesser General Public License v2.1)` → `* [Arduino IDE](https://www.arduino.cc/en/Main/Software)  (Version 1.8.10 or newer) (GNU Lesser General Public License v2.1)`
@@ -285,14 +298,14 @@ Additional Libraries needed for building (the authoritative versions are in `pla
 * [SparkFun SCD30 Arduino Library](https://github.com/sparkfun/SparkFun_SCD30_Arduino_Library) (1.0.20)
 ```
 
-- [ ] **Step 5: Bauen (Firmware, zweite Env, Loader)**
+- [x] **Step 5: Bauen (Firmware, zweite Env, Loader)**
 
 Run (in `airrohr-firmware`): Build wie oben. Expected: `[SUCCESS]`; `ls builds/` zeigt `latest_de.bin` und `latest_de.bin.md5`.
 Run: `/c/Users/basti/bin/pio run -e nodemcuv2_en 2>&1 | tail -2` → `[SUCCESS]`, `builds/latest_en.bin` existiert.
 Run (in `airrohr-update-loader`): `/c/Users/basti/bin/pio run 2>&1 | tail -2` → `[SUCCESS]`, `builds/latest_loader.bin` existiert.
 Run (im Repo-Wurzelverzeichnis, prüft die Unabhängigkeit vom Arbeitsverzeichnis): `rm -rf airrohr-firmware/builds && /c/Users/basti/bin/pio run -d airrohr-firmware -e nodemcuv2 2>&1 | tail -2 && ls airrohr-firmware/builds/` → `latest_de.bin`.
 
-- [ ] **Step 6: PlatformIO 6.2.0 in einer Wegwerf-Umgebung prüfen**
+- [x] **Step 6: PlatformIO 6.2.0 in einer Wegwerf-Umgebung prüfen**
 
 Run (in `…\f92739c327f0`):
 ```bash
@@ -302,7 +315,7 @@ cd scratch-plan/pio62/airrohr-firmware && ../../../venv-pio62/Scripts/platformio
 ```
 Expected: `[SUCCESS]`. Gelingt der Build: `PLATFORMIO_VERSION: 6.2.0` (Task 4), sonst `6.1.19`.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 cd sensors-software && git add -A && git status --short && git commit -m "build: pin libraries, 4M/1M flash layout, fix loader script, update docs"
@@ -316,7 +329,7 @@ Expected in `git status`: `airrohr-update-loader/platformio_script.py` erscheint
 **Files:**
 - Modify: `.github/workflows/airohr-firmware.yml`, `.github/workflows/release-de.yml`
 
-- [ ] **Step 1: `airohr-firmware.yml` komplett neu**
+- [x] **Step 1: `airohr-firmware.yml` komplett neu**
 
 ```yaml
 # Airrohr Firmware CI workflow
@@ -377,7 +390,7 @@ jobs:
           retention-days: 30
 ```
 
-- [ ] **Step 2: `release-de.yml` komplett neu**
+- [x] **Step 2: `release-de.yml` komplett neu**
 
 ```yaml
 name: Release Airrohr Firmware (DE)
@@ -428,7 +441,7 @@ jobs:
           files: airrohr-firmware/builds/latest_de.bin
 ```
 
-- [ ] **Step 3: Prüfen und Commit**
+- [x] **Step 3: Prüfen und Commit**
 
 Run: `python -c "import yaml,sys; [yaml.safe_load(open(f, encoding='utf-8')) for f in sys.argv[1:]]; print('yaml ok')" .github/workflows/airohr-firmware.yml .github/workflows/release-de.yml` (fehlendes PyYAML: `pip install pyyaml`).
 ```bash
@@ -442,7 +455,7 @@ git add .github && git commit -m "ci: update actions, pin platformio, cache plat
 **Files:**
 - Modify: `airrohr-firmware/ext_def.h`, `airrohr-firmware/airrohr-firmware.ino` (`namespace cfg`, `webserver_config_send_body_get`, `sendData`), `airrohr-firmware/airrohr-cfg.h.py`, generiert: `airrohr-firmware/airrohr-cfg.h`
 
-- [ ] **Step 1: Änderungen**
+- [x] **Step 1: Änderungen**
 
 a) `ext_def.h` nach `#define SENSEBOXID ""`: `#define SENSEMAP_APIKEY ""`
 b) `.ino` in `namespace cfg` nach `char senseboxid[LEN_SENSEBOXID] = SENSEBOXID;`: `char sensemap_apikey[LEN_CFG_PASSWORD] = SENSEMAP_APIKEY;`
@@ -460,7 +473,7 @@ e) `sendData()` nach dem `if (pin) { … }`-Block:
 		}
 ```
 
-- [ ] **Step 2: Header regenerieren, bauen, Commit**
+- [x] **Step 2: Header regenerieren, bauen, Commit**
 
 Run (in `airrohr-firmware`): `python airrohr-cfg.h.py && git diff --stat airrohr-cfg.h` → genau 3 hinzugefügte Zeilen (`Config_sensemap_apikey`, `CFG_KEY_SENSEMAP_APIKEY`, `configShape`-Eintrag). Build → `[SUCCESS]`.
 ```bash
@@ -474,7 +487,7 @@ git add -A airrohr-firmware && git commit -m "feat: openSenseMap API key (upstre
 **Files:**
 - Modify: `airrohr-firmware/airrohr-firmware.ino` (Vorwärtsdeklaration, `display_debug`, `waitForWifiToConnect`, neue Funktion `debug_outln_WiFi`), `airrohr-firmware/utils.cpp`, `airrohr-firmware/utils.h`
 
-- [ ] **Step 1: `.ino`**
+- [x] **Step 1: `.ino`**
 
 a) Nach `const char JSON_SENSOR_DATA_VALUES[] PROGMEM = "sensordatavalues";`:
 ```cpp
@@ -545,7 +558,7 @@ static void debug_outln_WiFi(wl_status_t wl_status)
 }
 ```
 
-- [ ] **Step 2: `utils.cpp` nach `debug_outln_info(const __FlashStringHelper* text, float value)` und `utils.h` nach dessen Deklaration**
+- [x] **Step 2: `utils.cpp` nach `debug_outln_info(const __FlashStringHelper* text, float value)` und `utils.h` nach dessen Deklaration**
 
 ```cpp
 void debug_outln_info(const __FlashStringHelper* text, int value) {
@@ -554,7 +567,7 @@ void debug_outln_info(const __FlashStringHelper* text, int value) {
 ```
 bzw. `extern void debug_outln_info(const __FlashStringHelper* text, int value);`
 
-- [ ] **Step 3: Bauen und Commit**
+- [x] **Step 3: Bauen und Commit**
 
 Build → `[SUCCESS]`. Meldet der Compiler eine Mehrdeutigkeit `debug_outln_info(…)` durch die neue `int`-Überladung: die Überladung aus Step 2 wieder entfernen und im Commit-Text vermerken.
 ```bash
@@ -567,14 +580,14 @@ git add -A airrohr-firmware && git commit -m "feat: log WiFi status while connec
 **Files:**
 - Modify: `airrohr-firmware/airrohr-firmware.ino`, `airrohr-firmware/defines.h`, `airrohr-firmware/ext_def.h`, `airrohr-firmware/airrohr-cfg.h.py`, generiert: `airrohr-firmware/airrohr-cfg.h`
 
-- [ ] **Step 1: O3 – CORS**
+- [x] **Step 1: O3 – CORS**
 
 In `webserver_data_json()` vor `server.send(200, FPSTR(TXT_CONTENT_TYPE_JSON), s1);` und in `webserver_metrics_endpoint()` vor `server.send(200, FPSTR(TXT_CONTENT_TYPE_TEXT_PLAIN), page_content);` jeweils:
 ```cpp
 	server.sendHeader(F("Access-Control-Allow-Origin"), F("*"));
 ```
 
-- [ ] **Step 2: O4 – einstellbarer NTP-Server**
+- [x] **Step 2: O4 – einstellbarer NTP-Server**
 
 a) `defines.h` nach `#define LEN_SENSEBOXID 30`: `#define LEN_NTP_SERVER 64`
 b) `ext_def.h` nach `#define SENSEMAP_APIKEY ""` (Leerzeile davor):
@@ -622,7 +635,7 @@ static void setupNetworkTime()
 ```
 g) `python airrohr-cfg.h.py && git diff --stat airrohr-cfg.h` → 3 hinzugefügte Zeilen (`Config_ntp_server`, `CFG_KEY_NTP_SERVER`, `configShape`-Eintrag).
 
-- [ ] **Step 3: O5 – `/values` lädt sich neu**
+- [x] **Step 3: O5 – `/values` lädt sich neu**
 
 In `webserver_values()` nach `add_table_value(F("WiFi"), FPSTR(INTL_SIGNAL_QUALITY), String(signal_quality), "%");`:
 ```cpp
@@ -632,7 +645,7 @@ In `webserver_values()` nach `add_table_value(F("WiFi"), FPSTR(INTL_SIGNAL_QUALI
 	page_content += F(");</script>");
 ```
 
-- [ ] **Step 4: Bauen und Commit**
+- [x] **Step 4: Bauen und Commit**
 
 Build → `[SUCCESS]`.
 ```bash
@@ -647,14 +660,14 @@ git add -A airrohr-firmware && git commit -m "feat: CORS on data.json and metric
 - Modify: `airrohr-firmware/airrohr-firmware.ino`, `airrohr-firmware/utils.cpp`, `intl_jp.h`, `intl_en.h`, `intl_fr.h`, `intl_lu.h`, `intl_template.h`, `intl_cn.h`
 - Create (außerhalb): `scratch-plan/fix_intl.py`
 
-- [ ] **Step 1: G1 – Passwörter nicht abschneiden**
+- [x] **Step 1: G1 – Passwörter nicht abschneiden**
 
 `webserver_config_send_body_post`: `server_arg.toCharArray(c.cfg_val.as_str, LEN_CFG_PASSWORD);` →
 ```cpp
 				server_arg.toCharArray(c.cfg_val.as_str, c.cfg_len + 1);
 ```
 
-- [ ] **Step 2: G3 – intakte Konfiguration zurückschreiben**
+- [x] **Step 2: G3 – intakte Konfiguration zurückschreiben**
 
 `readConfig`: direkt nach der Zeile `if (!err)` und `{`:
 ```cpp
@@ -665,7 +678,7 @@ git add -A airrohr-firmware && git commit -m "feat: CORS on data.json and metric
 		}
 ```
 
-- [ ] **Step 3: G4 – leeres DNS-Feld bei statischer IP**
+- [x] **Step 3: G4 – leeres DNS-Feld bei statischer IP**
 
 `connectWifi()`: vor dem einzigen `WiFi.config(addr_static_ip, addr_static_gateway, addr_static_subnet, addr_static_dns, addr_static_dns);`:
 ```cpp
@@ -675,7 +688,7 @@ git add -A airrohr-firmware && git commit -m "feat: CORS on data.json and metric
 		}
 ```
 
-- [ ] **Step 4: G7 – `/serial` nur mit Anmeldung**
+- [x] **Step 4: G7 – `/serial` nur mit Anmeldung**
 
 ```cpp
 static void webserver_serial()
@@ -687,14 +700,14 @@ static void webserver_serial()
 	String s(Debug.popLines());
 ```
 
-- [ ] **Step 5: G8 – AP-Passwort nicht loggen**
+- [x] **Step 5: G8 – AP-Passwort nicht loggen**
 
 `debug_outln_info(F("Password: "), String(cfg::fs_pwd));` →
 ```cpp
 	debug_outln_info(F("Password: "), String(cfg::fs_pwd[0] ? F("set") : F("open")));
 ```
 
-- [ ] **Step 6: G9 – SSIDs escapen (`utils.cpp`)**
+- [x] **Step 6: G9 – SSIDs escapen (`utils.cpp`)**
 
 Vor `String wlan_ssid_to_table_row(`:
 ```cpp
@@ -717,7 +730,7 @@ static String html_escape(const String& s) {
 ```
 In `wlan_ssid_to_table_row`: `s.replace("{n}", ssid);` → `s.replace("{n}", html_escape(ssid)); // SSIDs come from anyone and end up in innerHTML`
 
-- [ ] **Step 7: G12 – numerische Formularwerte**
+- [x] **Step 7: G12 – numerische Formularwerte**
 
 Direkt vor `static void webserver_config_send_body_post(String &page_content)`:
 ```cpp
@@ -745,7 +758,7 @@ In der Funktion die beiden Fälle ersetzen:
 			break;
 ```
 
-- [ ] **Step 8: G14 – Übersetzungen**
+- [x] **Step 8: G14 – Übersetzungen**
 
 `scratch-plan/fix_intl.py` (bytgenau, bricht ab, wenn eine Zeile nicht genau einmal vorkommt):
 ```python
@@ -769,11 +782,11 @@ for path in sys.argv[1:]:
 ```
 Run (in `airrohr-firmware`): `python -I ../../scratch-plan/fix_intl.py intl_jp.h intl_en.h intl_fr.h intl_lu.h intl_template.h intl_cn.h` und `grep -n "INTL_BACK_TO_HOME" intl_*.h | grep "'"` → keine Treffer.
 
-- [ ] **Step 9: G15 – Kroatisch in der Sprachwahl**
+- [x] **Step 9: G15 – Kroatisch in der Sprachwahl**
 
 `form_select_lang`: nach `"<option value='GR'>Ελληνικά (GR)</option>"` eine neue Zeile `"<option value='HR'>Hrvatski (HR)</option>"`.
 
-- [ ] **Step 10: Bauen und Commit**
+- [x] **Step 10: Bauen und Commit**
 
 Build → `[SUCCESS]`.
 ```bash
@@ -787,7 +800,7 @@ git add -A airrohr-firmware && git commit -m "fix: config passwords, static IP w
 **Files:**
 - Modify: `airrohr-firmware/airrohr-firmware.ino`, `airrohr-firmware/utils.cpp`
 
-- [ ] **Step 1: G2 – Display-Seitenliste**
+- [x] **Step 1: G2 – Display-Seitenliste**
 
 `display_values`: `uint8_t screens[8];` ersetzen durch
 ```cpp
@@ -803,7 +816,7 @@ git add -A airrohr-firmware && git commit -m "fix: config passwords, static IP w
 ```
 (die bisherige Zeile `uint8_t screen_count = 0;` entfällt damit). Alle zehn Zuweisungen `screens[screen_count++] = N;` werden `add_screen(N);` (Regex `screens\[screen_count\+\+\] = (\w+);` → `add_screen(\1);`, `grep -c 'add_screen('` → 11 inkl. Definition).
 
-- [ ] **Step 2: G5 – Temperaturkorrektur für HTU21D, BMP180, SHT3x**
+- [x] **Step 2: G5 – Temperaturkorrektur für HTU21D, BMP180, SHT3x**
 
 ```cpp
 		last_value_HTU21D_T = t + readCorrectionOffset(cfg::temp_correction);
@@ -815,7 +828,7 @@ git add -A airrohr-firmware && git commit -m "fix: config passwords, static IP w
 		last_value_SHT3X_T = t + readCorrectionOffset(cfg::temp_correction);
 ```
 
-- [ ] **Step 3: G6 – zwei Nachkommastellen (`utils.cpp`)**
+- [x] **Step 3: G6 – zwei Nachkommastellen (`utils.cpp`)**
 
 In `readCorrectionOffset` die Zeile `r += (isNegative ? -1.0f : 1.0f) * ((pEnd[1] - '0') / 10.0f);` ersetzen:
 ```cpp
@@ -826,11 +839,11 @@ In `readCorrectionOffset` die Zeile `r += (isNegative ? -1.0f : 1.0f) * ((pEnd[1
 		r += (isNegative ? -1.0f : 1.0f) * fraction;
 ```
 
-- [ ] **Step 4: G10 – DS18B20**
+- [x] **Step 4: G10 – DS18B20**
 
 `if (count == MAX_ATTEMPTS)` → `if (isnan(t) || t >= 85.0f || t <= (-127.0f))`
 
-- [ ] **Step 5: G11 – SPS30 ohne Messung**
+- [x] **Step 5: G11 – SPS30 ohne Messung**
 
 `fetchSensorSPS30`: die zehn Zuweisungen und zehn `add_Value2Json`-Zeilen in `if (SPS30_measurement_count == 0) { … } else { … }` einschließen:
 ```cpp
@@ -848,7 +861,7 @@ In `readCorrectionOffset` die Zeile `r += (isNegative ? -1.0f : 1.0f) * ((pEnd[1
 	}
 ```
 
-- [ ] **Step 6: G13 – NPM-Warteschleifen mit Timeout**
+- [x] **Step 6: G13 – NPM-Warteschleifen mit Timeout**
 
 Neue Funktion vor `NPM_get_state()`:
 ```cpp
@@ -885,7 +898,7 @@ in `NPM_get_state` durch `if (!NPM_wait_for_reply()) { return result; }`, in `NP
 			}
 ```
 
-- [ ] **Step 7: Bauen und Commit**
+- [x] **Step 7: Bauen und Commit**
 
 Build → `[SUCCESS]`.
 ```bash
@@ -899,7 +912,7 @@ git add -A airrohr-firmware && git commit -m "fix: display screen list, temperat
 **Files:**
 - Modify: `airrohr-firmware/bmx280_i2c.h`, `airrohr-firmware/bmx280_i2c.cpp`, `airrohr-firmware/airrohr-firmware.ino`
 
-- [ ] **Step 1: `bmx280_i2c.h`**
+- [x] **Step 1: `bmx280_i2c.h`**
 
 Im `protected:`-Block nach `bool isReadingCalibration(void);`:
 ```cpp
@@ -907,7 +920,7 @@ Im `protected:`-Block nach `bool isReadingCalibration(void);`:
   bool _readError = false; //!< set when the last I2C transfer failed
 ```
 
-- [ ] **Step 2: `bmx280_i2c.cpp`**
+- [x] **Step 2: `bmx280_i2c.cpp`**
 
 a) `init()`: `readCoefficients(); // read trimming parameters, see DS 4.2.2` ersetzen:
 ```cpp
@@ -992,7 +1005,7 @@ e) `readHumidity`:
     return NAN;
 ```
 
-- [ ] **Step 3: `.ino`**
+- [x] **Step 3: `.ino`**
 
 a) Global nach `const uint8_t bmx280_alternate_i2c_address = 0x76;`:
 ```cpp
@@ -1053,7 +1066,7 @@ static void fetchSensorBMX280(String &s)
 ```
 c) `initBMX280`: nach `debug_outln_info(FPSTR(DBG_TXT_FOUND));` die Zeile `bmx280_last_i2c_address = addr;` einfügen.
 
-- [ ] **Step 4: Bauen und Commit**
+- [x] **Step 4: Bauen und Commit**
 
 Build → `[SUCCESS]`.
 ```bash
@@ -1071,7 +1084,7 @@ git add -A airrohr-firmware && git commit -m "fix: BME280 reports NaN on failed 
 **Interfaces:**
 - Produces: `mqttForEachMeasurement(const char* data, Add add)` (Header), `mqttStatePayload(const String& data)`, `mqttPublish(const String& topic, const String& payload, bool retained)`.
 
-- [ ] **Step 1: Host-Test zuerst schreiben (schlägt fehl, weil der Header fehlt)**
+- [x] **Step 1: Host-Test zuerst schreiben (schlägt fehl, weil der Header fehlt)**
 
 `scratch-plan/test_logic.cpp`:
 ```cpp
@@ -1116,7 +1129,7 @@ int main()
 ```
 Run: `g++ -std=c++11 -Wall -Wextra -I sensors-software/airrohr-firmware scratch-plan/test_logic.cpp -o scratch-plan/test_logic.exe` → Expected: Fehler `mqtt_payload.h: No such file or directory`.
 
-- [ ] **Step 2: `airrohr-firmware/mqtt_payload.h`**
+- [x] **Step 2: `airrohr-firmware/mqtt_payload.h`**
 
 ```cpp
 #ifndef mqtt_payload_h
@@ -1199,12 +1212,12 @@ static unsigned mqttForEachMeasurement(const char* data, Add add)
 #endif
 ```
 
-- [ ] **Step 3: Host-Test grün**
+- [x] **Step 3: Host-Test grün**
 
 Run: `g++ -std=c++11 -Wall -Wextra -I sensors-software/airrohr-firmware scratch-plan/test_logic.cpp -o scratch-plan/test_logic.exe && scratch-plan/test_logic.exe`
 Expected: `6 checks, 0 failures`.
 
-- [ ] **Step 4: `.ino` – Include und MQTT-Block**
+- [x] **Step 4: `.ino` – Include und MQTT-Block**
 
 Nach `#include "./utils.h"`: `#include "./mqtt_payload.h"`.
 Den gesamten Block von der Überschrift `* Home Assistant MQTT Discovery` bis zum Ende von `reconnectMQTT()` ersetzen:
@@ -1469,7 +1482,7 @@ static void reconnectMQTT()
 ```
 **Ausführungsreihenfolge:** Task 12 (Watchdog) vor Task 11 (MQTT), weil `mqttStatePayload` `sdsWatchdog.ok()` verwendet.
 
-- [ ] **Step 5: `.ino` – `setup` und `loop`**
+- [x] **Step 5: `.ino` – `setup` und `loop`**
 
 `setup()`:
 ```cpp
@@ -1503,7 +1516,7 @@ static void reconnectMQTT()
 ```
 Entfernt: `static bool haDiscoverySent`, `mqttCallback`, `setCallback`.
 
-- [ ] **Step 6: Bauen, messen, Commit**
+- [x] **Step 6: Bauen, messen, Commit**
 
 Build → `[SUCCESS]`. `Ram: … used NNNNN bytes` → notieren (Erwartung: etwa 36.200 B).
 ```bash
@@ -1522,7 +1535,7 @@ git add -A airrohr-firmware && git commit -m "feat: working Home Assistant disco
 **Interfaces:**
 - Produces: `SdsWatchdog`, `sdsWatchdog`, `stopParticleSensors()`, `sdsSoftRecovery()`.
 
-- [ ] **Step 1: Host-Test zuerst erweitern (schlägt fehl, weil der Header fehlt)**
+- [x] **Step 1: Host-Test zuerst erweitern (schlägt fehl, weil der Header fehlt)**
 
 In `scratch-plan/test_logic.cpp` nach `#include "mqtt_payload.h"`: `#include "sds_watchdog.h"`, und in `main()` vor der `printf`-Zusammenfassung:
 ```cpp
@@ -1544,7 +1557,7 @@ In `scratch-plan/test_logic.cpp` nach `#include "mqtt_payload.h"`: `#include "sd
 ```
 Run: wie oben → Expected: Fehler `sds_watchdog.h: No such file or directory`.
 
-- [ ] **Step 2: `airrohr-firmware/sds_watchdog.h`**
+- [x] **Step 2: `airrohr-firmware/sds_watchdog.h`**
 
 ```cpp
 #ifndef sds_watchdog_h
@@ -1581,11 +1594,11 @@ struct SdsWatchdog {
 #endif
 ```
 
-- [ ] **Step 3: Host-Test grün**
+- [x] **Step 3: Host-Test grün**
 
 Run: wie oben. Expected: `19 checks, 0 failures`.
 
-- [ ] **Step 4: `.ino` – Globales und Include**
+- [x] **Step 4: `.ino` – Globales und Include**
 
 Nach `#include "./utils.h"`: `#include "./sds_watchdog.h"`.
 Nach `bool is_SDS_running = true;`:
@@ -1598,7 +1611,7 @@ constexpr const unsigned long SDS_START_TIMEOUT_MS = 2000; // no frame after thi
 constexpr const uint8_t SDS_START_MAX_RETRIES = 5;         // per reading window
 ```
 
-- [ ] **Step 5: E1 – Sensor vor dem Neustart stoppen**
+- [x] **Step 5: E1 – Sensor vor dem Neustart stoppen**
 
 Vor `static void sensor_restart()`:
 ```cpp
@@ -1628,7 +1641,7 @@ Am Anfang von `sensor_restart()`:
 	delay(1000);
 ```
 
-- [ ] **Step 6: E2/E3 – robuster Start und Erkennung in `fetchSensorSDS`**
+- [x] **Step 6: E2/E3 – robuster Start und Erkennung in `fetchSensorSDS`**
 
 Im `else`-Zweig (Lesefenster) den Start-Zweig ersetzen und den Retry-Zweig ergänzen:
 ```cpp
@@ -1663,7 +1676,7 @@ Im `send_now`-Block: als erste Zeile `const bool got_values = sds_val_count > 0;
 		}
 ```
 
-- [ ] **Step 7: E4 – sanfter Wiederanlauf**
+- [x] **Step 7: E4 – sanfter Wiederanlauf**
 
 Nach `fetchSensorSDS`:
 ```cpp
@@ -1697,7 +1710,7 @@ static void sdsSoftRecovery()
 }
 ```
 
-- [ ] **Step 8: E5 – Statusseite**
+- [x] **Step 8: E5 – Statusseite**
 
 Im Fehlerblock von `webserver_status()` die Zeile `add_table_row_from_value(page_content, FPSTR(SENSORS_SDS011), String(SDS_error_count));` ersetzen:
 ```cpp
@@ -1706,7 +1719,7 @@ Im Fehlerblock von `webserver_status()` die Zeile `add_table_row_from_value(page
 		add_table_row_from_value(page_content, F("SDS011 recoveries"), String(sdsWatchdog.softRecoveries));
 ```
 
-- [ ] **Step 9: Bauen und Commit**
+- [x] **Step 9: Bauen und Commit**
 
 Build → `[SUCCESS]`.
 ```bash
@@ -1724,7 +1737,7 @@ git add -A airrohr-firmware && git commit -m "feat: SDS011 watchdog - stop befor
 - Produces: `webserver_firmware()`, `webserver_update()`, `webserver_update_upload()`, `WEB_FIRMWARE_PAGE_CONTENT`, neun `INTL_FIRMWARE_*`-Schlüssel.
 - Entfernt: `twoStageOTAUpdate`, `fwDownloadStream`, `fwDownloadStreamFile`, `launchUpdateLoader`, `cfg::auto_update`, `cfg::use_beta`, `last_update_attempt`, `last_update_returncode`, `FW_DOWNLOAD_HOST`, `FW_DOWNLOAD_PORT`, `FW_2ND_LOADER_URL`, `OTA_BASENAME`, `PAUSE_BETWEEN_UPDATE_ATTEMPTS_MS`, `DBG_TXT_UPDATE*`, `Config_auto_update`, `Config_use_beta`.
 
-- [ ] **Step 1: Neun Textschlüssel in alle Sprachdateien**
+- [x] **Step 1: Neun Textschlüssel in alle Sprachdateien**
 
 `scratch-plan/add_intl.py`:
 ```python
@@ -1758,7 +1771,7 @@ for path in sys.argv[1:]:
 ```
 Run (in `airrohr-firmware`): `python -I ../../scratch-plan/add_intl.py intl_*.h && grep -c INTL_FIRMWARE_ intl_*.h | grep -v ':9$'` → keine Ausgabe (jede Datei 9 Treffer).
 
-- [ ] **Step 2: Community-Update entfernen**
+- [x] **Step 2: Community-Update entfernen**
 
 Löschen (jeweils inklusive Kommentar-Überschrift und Leerzeile):
 1. `.ino` `namespace cfg`: `bool auto_update = AUTO_UPDATE;` und `bool use_beta = USE_BETA;` (mit leerer Zeile danach).
@@ -1778,7 +1791,7 @@ Löschen (jeweils inklusive Kommentar-Überschrift und Leerzeile):
 
 Prüfung: `grep -n "auto_update\|use_beta\|last_update\|twoStageOTAUpdate\|fwDownloadStream\|launchUpdateLoader\|FW_DOWNLOAD\|FW_2ND\|OTA_BASENAME\|PAUSE_BETWEEN_UPDATE\|DBG_TXT_UPDATE" *.ino *.h *.py` → nur die unbenutzten `INTL_AUTO_UPDATE`/`INTL_USE_BETA` in `intl_*.h` bleiben.
 
-- [ ] **Step 3: Seite `/firmware` und Upload `/update`**
+- [x] **Step 3: Seite `/firmware` und Upload `/update`**
 
 a) `html-content.h` am Dateiende:
 ```cpp
@@ -1938,7 +1951,7 @@ e) `setup_webserver()` nach `server.on(F("/status"), webserver_status);`:
 	server.on(F("/update"), HTTP_POST, webserver_update, webserver_update_upload);
 ```
 
-- [ ] **Step 4: Bauen und Commit**
+- [x] **Step 4: Bauen und Commit**
 
 Build → `[SUCCESS]`. Flash sollte gegenüber dem vorigen Commit deutlich kleiner sein (Community-Update entfällt).
 ```bash
@@ -1953,7 +1966,7 @@ git add -A airrohr-firmware && git commit -m "feat: firmware update by browser u
 - Modify: `airrohr-firmware/html-content.h`, `airrohr-firmware/airrohr-firmware.ino` (`webserver_root`, `webserver_config_send_body_get`)
 - Create (außerhalb): `scratch-plan/render_webui.py`, Screenshots in `scratch-plan/webui/`
 
-- [ ] **Step 1: U1 – Stylesheet (`html-content.h`)**
+- [x] **Step 1: U1 – Stylesheet (`html-content.h`)**
 
 `WEB_PAGE_STATIC_CSS` komplett ersetzen:
 ```cpp
@@ -2014,7 +2027,7 @@ input[type=checkbox]{margin:0 6px 0 0;vertical-align:middle}\
 .footer a{color:var(--accent)}";
 ```
 
-- [ ] **Step 2: U2 – Kopfzeile**
+- [x] **Step 2: U2 – Kopfzeile**
 
 `WEB_PAGE_HEADER_HEAD` komplett:
 ```cpp
@@ -2055,7 +2068,7 @@ const char WEB_UNIT_PERCENT[] PROGMEM = "%";
 ```
 In `WEB_FIRMWARE_PAGE_CONTENT` das gesamte `<style>…</style>`-Element (vom Anfang bis einschließlich `.result.err{…}\` und `</style>\`) löschen und im ersten `div` die Klasse ergänzen: `<div class='card'>` → `<div class='card fw'>`.
 
-- [ ] **Step 3: U3 – Startseite mit Kacheln**
+- [x] **Step 3: U3 – Startseite mit Kacheln**
 
 `WEB_ROOT_PAGE_CONTENT` komplett:
 ```cpp
@@ -2208,11 +2221,11 @@ static void webserver_root()
 ```
 (`start_html_page` ersetzt in der Kopfzeile `{t}`, `{n}`, `{id}`, `{macid}`, `{mac}` bereits; die Kacheln enthalten keine `{…}`-Platzhalter mehr, wenn die Ersetzungen von `WEB_ROOT_PAGE_CONTENT` laufen.)
 
-- [ ] **Step 4: MQTT-Block in den Tab „APIs" verschieben**
+- [x] **Step 4: MQTT-Block in den Tab „APIs" verschieben**
 
 In `webserver_config_send_body_get`: die Zeile `page_content += F("</div></div>");` unmittelbar vor `page_content += F("<div class='c'><b>MQTT / Home Assistant</b></div><div class='l'>");` löschen und die Zeile `page_content += F("</div></div>");` unmittelbar nach `add_form_input(page_content, Config_topic_mqtt, F("MQTT Topic"), LEN_TOPIC_MQTT - 1);` + `page_content += FPSTR(TABLE_TAG_CLOSE_BR);` ersetzen durch `page_content += F("</div></div></div>");`.
 
-- [ ] **Step 5: Seiten rendern und ansehen**
+- [x] **Step 5: Seiten rendern und ansehen**
 
 `scratch-plan/render_webui.py`:
 ```python
@@ -2334,7 +2347,7 @@ Expected: `rendered to scratch-plan\webui`, Dateien `index.html`, `values.html`,
 
 Sichtprüfung mit dem Browser (chrome-devtools): `index.html`, `config.html` (Tab „APIs" anklicken), `values.html`, `firmware.html` je bei 1100×800 und 390×844 (`resize_page`), im hellen und im dunklen Modus (`emulate` mit `colorScheme: dark`), jeweils `take_screenshot`. Erwartet: Kacheln im Grid, Karten mit Schatten, Tab-Pillen, Tabelle mit Linien, im Dunkelmodus dunkle Flächen ohne unlesbaren Text. Auffälligkeiten in `WEB_PAGE_STATIC_CSS` korrigieren, neu bauen, neu rendern.
 
-- [ ] **Step 6: Bauen und Commit**
+- [x] **Step 6: Bauen und Commit**
 
 Build → `[SUCCESS]`. RAM notieren.
 ```bash
@@ -2348,7 +2361,7 @@ git add -A airrohr-firmware && git commit -m "feat: modern light web UI with aut
 **Files:**
 - Modify: `.github/workflows/airohr-firmware.yml`
 
-- [ ] **Step 1: Umgebungsauswahl**
+- [x] **Step 1: Umgebungsauswahl**
 
 Nach dem Schritt „Install dependencies" einfügen und den Build-Schritt anpassen:
 ```yaml
@@ -2366,7 +2379,7 @@ Nach dem Schritt „Install dependencies" einfügen und den Build-Schritt anpass
           cd airrohr-firmware && pwd && ls -l && platformio run ${{ steps.envs.outputs.args }} && ls -l builds/
 ```
 
-- [ ] **Step 2: Commit**
+- [x] **Step 2: Commit**
 
 ```bash
 git add .github && git commit -m "ci: build the default environments only for pull requests and feature branches"
@@ -2379,11 +2392,11 @@ git add .github && git commit -m "ci: build the default environments only for pu
 **Files:**
 - Modify: `airrohr-firmware/airrohr-firmware.ino` (Zeile 61), `airrohr-firmware/Versions.md`
 
-- [ ] **Step 1: Version**
+- [x] **Step 1: Version**
 
 `#define SOFTWARE_VERSION_STR "NRZ-2026-136-B1"` → `#define SOFTWARE_VERSION_STR "NRZ-2026-136-B2"`
 
-- [ ] **Step 2: `Versions.md` – neuer Eintrag am Dateianfang**
+- [x] **Step 2: `Versions.md` – neuer Eintrag am Dateianfang**
 
 ```markdown
 NRZ-2026-136-B2 (Xerolux fork)
@@ -2405,7 +2418,7 @@ NRZ-2026-136-B2 (Xerolux fork)
 
 ```
 
-- [ ] **Step 3: Bauen und Commit**
+- [x] **Step 3: Bauen und Commit**
 
 Build → `[SUCCESS]`; `grep -m1 NRZ builds/latest_de.bin.md5` nicht nötig; `strings .pio/build/nodemcuv2/firmware.bin | grep -m1 NRZ-2026-136-B2`.
 ```bash
@@ -2416,15 +2429,15 @@ git add -A airrohr-firmware && git commit -m "release: NRZ-2026-136-B2"
 
 ### Task 17: Abschlussprüfung (§14)
 
-- [ ] **Step 1: Alle Envs**
+- [x] **Step 1: Alle Envs**
 
 Run (in `airrohr-firmware`): `/c/Users/basti/bin/pio run 2>&1 | tee ../../scratch-plan/build_all.log | grep -cE '^\[SUCCESS\]'` → `30`; `grep -cE '\[FAILED\]|error:' ../../scratch-plan/build_all.log` → `0`; `ls builds/*.bin | wc -l` → `30`.
 
-- [ ] **Step 2: Loader**
+- [x] **Step 2: Loader**
 
 Run (in `airrohr-update-loader`): `/c/Users/basti/bin/pio run 2>&1 | tail -2` → `[SUCCESS]`.
 
-- [ ] **Step 3: Warnungen mit `-Wall -Wextra`**
+- [x] **Step 3: Warnungen mit `-Wall -Wextra`**
 
 Run (in `…\f92739c327f0`):
 ```bash
@@ -2434,15 +2447,15 @@ cd scratch-plan/warncheck/airrohr-firmware && /c/Users/basti/bin/pio run -e node
 ```
 Expected: keine Warnung aus `airrohr-firmware.ino`, `utils.cpp`, `bmx280_i2c.cpp`, `oledfont.h`, `DHT.h`, `sps30_i2c.cpp`, `dnms_i2c.cpp`, `ca-root.h`. Ausnahme, akzeptiert und im Bericht genannt: `unused function 'NPM_version_date'`/`'IPS_version_date'` (Upstream-Funktionen, bisher nur vom Community-Update aufgerufen).
 
-- [ ] **Step 4: Kennzahlen**
+- [x] **Step 4: Kennzahlen**
 
 Aus dem Build `nodemcuv2`: `RAM: … (used N bytes from 81920 bytes)`, `Flash: … (used N bytes from 1044464 bytes)`. Erwartet: RAM < 37.000 B; Flash 751.603 B + 20–40 KB.
 
-- [ ] **Step 5: Host-Logiktests**
+- [x] **Step 5: Host-Logiktests**
 
 Run: `g++ -std=c++11 -Wall -Wextra -I sensors-software/airrohr-firmware scratch-plan/test_logic.cpp -o scratch-plan/test_logic.exe && scratch-plan/test_logic.exe` → `19 checks, 0 failures`.
 
-- [ ] **Step 6: Repo-Zustand**
+- [x] **Step 6: Repo-Zustand**
 
 Run: `git status --short` → leer; `git log --oneline e6fbf92..HEAD | wc -l`; `git diff --stat upstream/master HEAD -- airrohr-firmware | tail -1`.
 

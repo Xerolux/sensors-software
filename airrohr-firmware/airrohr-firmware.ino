@@ -766,6 +766,24 @@ static String SDS_version_date()
 /*****************************************************************
  * read Next PM sensor serial and firmware date                   *
  *****************************************************************/
+/*****************************************************************
+ * wait up to one second for a reply of the Next PM sensor        *
+ *****************************************************************/
+static bool NPM_wait_for_reply()
+{
+	for (unsigned waited = 0; !serialNPM.available(); ++waited)
+	{
+		if (waited >= 20)
+		{
+			debug_outln_error(F("NPM: no reply from sensor"));
+			return false;
+		}
+		delay(50);
+		yield();
+	}
+	return true;
+}
+
 static uint8_t NPM_get_state()
 {
 	uint8_t result = 0;
@@ -773,10 +791,10 @@ static uint8_t NPM_get_state()
 	debug_outln_info(F("State NPM..."));
 	NPM_cmd(PmSensorCmd2::State);
 
-	while (!serialNPM.available())
-	{
-		debug_outln("Wait for Serial...", DEBUG_MAX_INFO);
-	}
+	if (!NPM_wait_for_reply())
+{
+	return result;
+}
 
 	while (serialNPM.available() >= NPM_waiting_for_4)
 	{
@@ -821,10 +839,10 @@ static bool NPM_start_stop()
 	debug_outln_info(F("Switch start/stop NPM..."));
 	NPM_cmd(PmSensorCmd2::Change);
 
-	while (!serialNPM.available())
-	{
-		debug_outln("Wait for Serial...", DEBUG_MAX_INFO);
-	}
+	if (!NPM_wait_for_reply())
+{
+	return result;
+}
 
 	while (serialNPM.available() >= NPM_waiting_for_4)
 	{
@@ -884,10 +902,10 @@ static String NPM_version_date()
 	debug_outln_info(F("Version NPM..."));
 	NPM_cmd(PmSensorCmd2::Version);
 
-	while (!serialNPM.available())
-	{
-		debug_outln("Wait for Serial...", DEBUG_MAX_INFO);
-	}
+	if (!NPM_wait_for_reply())
+{
+	return last_value_NPM_version;
+}
 
 	while (serialNPM.available() >= NPM_waiting_for_6)
 	{
@@ -944,10 +962,10 @@ static String NPM_temp_humi()
 	NPM_waiting_for_8 = NPM_REPLY_HEADER_8;
 	debug_outln_info(F("Temperature/Humidity in Next PM..."));
 	NPM_cmd(PmSensorCmd2::Temphumi);
-			while (!serialNPM.available())
-			{
-				debug_outln("Wait for Serial...", DEBUG_MAX_INFO);
-			}
+			if (!NPM_wait_for_reply())
+{
+	return String(F("0 / 0"));
+}
 
 			while (serialNPM.available() >= NPM_waiting_for_8)
 			{
@@ -3551,7 +3569,7 @@ static void fetchSensorHTU21D(String &s)
 	}
 	else
 	{
-		last_value_HTU21D_T = t;
+		last_value_HTU21D_T = t + readCorrectionOffset(cfg::temp_correction);
 		last_value_HTU21D_H = h;
 		add_Value2Json(s, F("HTU21D_temperature"), FPSTR(DBG_TXT_TEMPERATURE), last_value_HTU21D_T);
 		add_Value2Json(s, F("HTU21D_humidity"), FPSTR(DBG_TXT_HUMIDITY), last_value_HTU21D_H);
@@ -3578,7 +3596,7 @@ static void fetchSensorBMP(String &s)
 	}
 	else
 	{
-		last_value_BMP_T = t;
+		last_value_BMP_T = t + readCorrectionOffset(cfg::temp_correction);
 		last_value_BMP_P = p;
 		add_Value2Json(s, F("BMP_pressure"), FPSTR(DBG_TXT_PRESSURE), last_value_BMP_P);
 		add_Value2Json(s, F("BMP_temperature"), FPSTR(DBG_TXT_TEMPERATURE), last_value_BMP_T);
@@ -3604,7 +3622,7 @@ static void fetchSensorSHT3x(String &s)
 	}
 	else
 	{
-		last_value_SHT3X_T = t;
+		last_value_SHT3X_T = t + readCorrectionOffset(cfg::temp_correction);
 		last_value_SHT3X_H = h;
 		add_Value2Json(s, F("SHT3X_temperature"), FPSTR(DBG_TXT_TEMPERATURE), last_value_SHT3X_T);
 		add_Value2Json(s, F("SHT3X_humidity"), FPSTR(DBG_TXT_HUMIDITY), last_value_SHT3X_H);
@@ -3705,7 +3723,7 @@ static void fetchSensorDS18B20(String &s)
 		debug_outln_info(F("DS18B20 trying...."));
 	} while (count < MAX_ATTEMPTS && (isnan(t) || t >= 85.0f || t <= (-127.0f)));
 
-	if (count == MAX_ATTEMPTS)
+	if (isnan(t) || t >= 85.0f || t <= (-127.0f))
 	{
 		last_value_DS18B20_T = -128.0;
 		debug_outln_error(F("DS18B20 read failed"));
@@ -4177,10 +4195,10 @@ static void fetchSensorNPM(String &s)
 
 			debug_outln_info(F("Concentration NPM..."));
 			NPM_cmd(PmSensorCmd2::Concentration);
-			while (!serialNPM.available())
-			{
-				debug_outln("Wait for Serial...", DEBUG_MAX_INFO);
-			}
+			if (!NPM_wait_for_reply() && !send_now)
+{
+	return; // without a reply there is nothing to evaluate
+}
 
 			while (serialNPM.available() >= NPM_waiting_for_16)
 			{
@@ -4734,28 +4752,39 @@ static void fetchSensorSPS30(String &s)
 {
 	debug_outln_verbose(FPSTR(DBG_TXT_START_READING), FPSTR(SENSORS_SPS30));
 
-	last_value_SPS30_P0 = value_SPS30_P0 / SPS30_measurement_count;
-	last_value_SPS30_P2 = value_SPS30_P2 / SPS30_measurement_count;
-	last_value_SPS30_P4 = value_SPS30_P4 / SPS30_measurement_count;
-	last_value_SPS30_P1 = value_SPS30_P1 / SPS30_measurement_count;
-	last_value_SPS30_N05 = value_SPS30_N05 / SPS30_measurement_count;
-	last_value_SPS30_N1 = value_SPS30_N1 / SPS30_measurement_count;
-	last_value_SPS30_N25 = value_SPS30_N25 / SPS30_measurement_count;
-	last_value_SPS30_N4 = value_SPS30_N4 / SPS30_measurement_count;
-	last_value_SPS30_N10 = value_SPS30_N10 / SPS30_measurement_count;
-	last_value_SPS30_TS = value_SPS30_TS / SPS30_measurement_count;
+if (SPS30_measurement_count == 0)
+{
+	// no measurement in this cycle: invalid values instead of "nan", and nothing to send
+	last_value_SPS30_P0 = last_value_SPS30_P2 = last_value_SPS30_P4 = last_value_SPS30_P1 = -1.0;
+	last_value_SPS30_N05 = last_value_SPS30_N1 = last_value_SPS30_N25 = last_value_SPS30_N4 = last_value_SPS30_N10 = -1.0;
+	last_value_SPS30_TS = -1.0;
+	debug_outln_error(F("SPS30 read failed"));
+}
+else
+{
+		last_value_SPS30_P0 = value_SPS30_P0 / SPS30_measurement_count;
+		last_value_SPS30_P2 = value_SPS30_P2 / SPS30_measurement_count;
+		last_value_SPS30_P4 = value_SPS30_P4 / SPS30_measurement_count;
+		last_value_SPS30_P1 = value_SPS30_P1 / SPS30_measurement_count;
+		last_value_SPS30_N05 = value_SPS30_N05 / SPS30_measurement_count;
+		last_value_SPS30_N1 = value_SPS30_N1 / SPS30_measurement_count;
+		last_value_SPS30_N25 = value_SPS30_N25 / SPS30_measurement_count;
+		last_value_SPS30_N4 = value_SPS30_N4 / SPS30_measurement_count;
+		last_value_SPS30_N10 = value_SPS30_N10 / SPS30_measurement_count;
+		last_value_SPS30_TS = value_SPS30_TS / SPS30_measurement_count;
 
-	add_Value2Json(s, F("SPS30_P0"), F("PM1.0: "), last_value_SPS30_P0);
-	add_Value2Json(s, F("SPS30_P2"), F("PM2.5: "), last_value_SPS30_P2);
-	add_Value2Json(s, F("SPS30_P4"), F("PM4.0: "), last_value_SPS30_P4);
-	add_Value2Json(s, F("SPS30_P1"), F("PM10: "), last_value_SPS30_P1);
-	add_Value2Json(s, F("SPS30_N05"), F("NC0.5: "), last_value_SPS30_N05);
-	add_Value2Json(s, F("SPS30_N1"), F("NC1.0: "), last_value_SPS30_N1);
-	add_Value2Json(s, F("SPS30_N25"), F("NC2.5: "), last_value_SPS30_N25);
-	add_Value2Json(s, F("SPS30_N4"), F("NC4.0: "), last_value_SPS30_N4);
-	add_Value2Json(s, F("SPS30_N10"), F("NC10: "), last_value_SPS30_N10);
-	add_Value2Json(s, F("SPS30_TS"), F("TPS: "), last_value_SPS30_TS);
+		add_Value2Json(s, F("SPS30_P0"), F("PM1.0: "), last_value_SPS30_P0);
+		add_Value2Json(s, F("SPS30_P2"), F("PM2.5: "), last_value_SPS30_P2);
+		add_Value2Json(s, F("SPS30_P4"), F("PM4.0: "), last_value_SPS30_P4);
+		add_Value2Json(s, F("SPS30_P1"), F("PM10: "), last_value_SPS30_P1);
+		add_Value2Json(s, F("SPS30_N05"), F("NC0.5: "), last_value_SPS30_N05);
+		add_Value2Json(s, F("SPS30_N1"), F("NC1.0: "), last_value_SPS30_N1);
+		add_Value2Json(s, F("SPS30_N25"), F("NC2.5: "), last_value_SPS30_N25);
+		add_Value2Json(s, F("SPS30_N4"), F("NC4.0: "), last_value_SPS30_N4);
+		add_Value2Json(s, F("SPS30_N10"), F("NC10: "), last_value_SPS30_N10);
+		add_Value2Json(s, F("SPS30_TS"), F("TPS: "), last_value_SPS30_TS);
 
+	}
 	debug_outln_info(F("SPS30 read counter: "), String(SPS30_read_counter));
 	debug_outln_info(F("SPS30 read error counter: "), String(SPS30_read_error_counter));
 
@@ -5174,7 +5203,14 @@ static void display_values()
 	String display_header;
 	String display_lines[3] = {"", "", ""};
 	uint8_t screen_count = 0;
-	uint8_t screens[8];
+	uint8_t screens[12];
+	auto add_screen = [&screens, &screen_count](const uint8_t screen)
+	{
+		if (screen_count < sizeof(screens))
+		{
+			screens[screen_count++] = screen;
+		}
+	};
 	int line_count = 0;
 	debug_outln_info(F("output values to display..."));
 	if (cfg::ppd_read)
@@ -5310,44 +5346,44 @@ static void display_values()
 	}
 	if (cfg::ppd_read || cfg::pms_read || cfg::hpm_read || cfg::sds_read)
 	{
-		screens[screen_count++] = 1;
+		add_screen(1);
 	}
 	if (cfg::npm_read)
 	{
-		screens[screen_count++] = 9;
-		screens[screen_count++] = 10; 
+		add_screen(9);
+		add_screen(10); 
 	}
 	if (cfg::ips_read)
 	{
-		screens[screen_count++] = 11;  //A VOIR POUR AJOUTER DES ÈCRANS
+		add_screen(11);  //A VOIR POUR AJOUTER DES ÈCRANS
 	}
 	if (cfg::sps30_read)
 	{
-		screens[screen_count++] = 2;
+		add_screen(2);
 	}
 	if (cfg::dht_read || cfg::ds18b20_read || cfg::htu21d_read || cfg::bmp_read || cfg::bmx280_read || cfg::sht3x_read)
 	{
-		screens[screen_count++] = 3;
+		add_screen(3);
 	}
 	if (cfg::scd30_read)
 	{
-		screens[screen_count++] = 4;
+		add_screen(4);
 	}
 	if (cfg::gps_read)
 	{
-		screens[screen_count++] = 5;
+		add_screen(5);
 	}
 	if (cfg::dnms_read)
 	{
-		screens[screen_count++] = 6;
+		add_screen(6);
 	}
 	if (cfg::display_wifi_info)
 	{
-		screens[screen_count++] = 7; // Wifi info
+		add_screen(7); // Wifi info
 	}
 	if (cfg::display_device_info)
 	{
-		screens[screen_count++] = 8; // chipID, firmware and count of measurements
+		add_screen(8); // chipID, firmware and count of measurements
 	}
 	// update size of "screens" when adding more screens!
 	if (cfg::has_display || cfg::has_sh1106 || lcd_2004)

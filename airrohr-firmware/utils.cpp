@@ -270,7 +270,11 @@ float readCorrectionOffset(const char* correction) {
 			isNegative = correction[i + 1] == '-';
 		}
 
-		r += (isNegative ? -1.0f : 1.0f) * ((pEnd[1] - '0') / 10.0f);
+		float fraction = (pEnd[1] - '0') / 10.0f; // two decimal digits, e.g. "-0.55"
+		if (pEnd[2] >= '0' && pEnd[2] <= '9') {
+			fraction += (pEnd[2] - '0') / 100.0f;
+		}
+		r += (isNegative ? -1.0f : 1.0f) * fraction;
 	}
 	return r;
 }

@@ -308,6 +308,7 @@ String LoggingSerial::popLines()
 {
 	String r;
 #if defined(ESP8266)
+	r.reserve(m_buffer->available() + 1); // one allocation instead of growing byte by byte
 	while (m_buffer->available() > 0) {
 		uint8_t c = m_buffer->pop();
 		r += (char) c;

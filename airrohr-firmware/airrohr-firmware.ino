@@ -2678,8 +2678,6 @@ static void webserver_not_found()
  *****************************************************************/
 static void setup_webserver()
 {
-	//server.addHandler( new AllRequestHandler());
-
 	server.on("/", webserver_root);
 	server.on(F("/config"), webserver_config);
 	server.on(F("/wifi"), webserver_wifi);
@@ -6323,7 +6321,7 @@ void loop(void)
 	if (send_now)
 	{
 		last_signal_strength = WiFi.RSSI();
-		RESERVE_STRING(data, LARGE_STR);
+		RESERVE_STRING(data, XLARGE_STR);
 		data = FPSTR(data_first_part);
 		RESERVE_STRING(result, MED_STR);
 

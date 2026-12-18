@@ -61,7 +61,7 @@ Nicht-Ziele: Umbau der 6.500-Zeilen-`.ino`, Zusammenfassen der 28 Env-Blöcke, E
 - Cache für `~/.platformio/.cache`, Schlüssel aus `platformio.ini` und Workflows (vorher pip-Cache mit Schlüssel auf eine nicht existierende `requirements.txt`).
 - `permissions: contents: read` (Release-Workflow: `contents: write`), `concurrency` pro Workflow und Ref.
 - Der `create:`-Trigger entfällt (baut zusätzlich zum ersten Push).
-- Ein Job. Push auf `master`/`beta*`: alle 28 Envs. Pull-Requests und Push auf `feature/**`: nur `nodemcuv2` und `nodemcuv2_en`.
+- Ein Job. Push auf `master`/`beta*`: alle 30 Envs. Pull-Requests und Push auf `feature/**`: nur `nodemcuv2` und `nodemcuv2_en`.
 - Der Update-Loader wird nicht mehr gebaut und nicht mehr als Artefakt hochgeladen (Abschnitt 6). Das Verzeichnis `airrohr-update-loader` bleibt erhalten.
 
 **Update-Loader (nur Reparatur, damit er lokal baut)**
@@ -120,7 +120,7 @@ Unverändert: SDS, PMS, HPM, NPM, IPS, SPS30, `GPS_lat`, `GPS_lon`, `signal`. Ob
 **Soll**
 - Entfernt werden: `twoStageOTAUpdate()`, `fwDownloadStream()`, `fwDownloadStreamFile()`, `launchUpdateLoader()`, die Konstanten `FW_DOWNLOAD_HOST`, `FW_DOWNLOAD_PORT`, `FW_2ND_LOADER_URL`, `OTA_BASENAME`, `PAUSE_BETWEEN_UPDATE_ATTEMPTS_MS`, die Config-Felder `auto_update` und `use_beta` samt Checkboxen, Sprachwahl und Statuszeilen. Alte Schlüssel in `config.json` werden ignoriert.
 - Neue Seite **`/firmware`** im WebUI: aktuelle Version und Build-Datum, Dateiwahl (`.bin`), Fortschritt, Ergebnis. Der Upload läuft per `XMLHttpRequest` an `/update`.
-- **`/update`** wird vom `ESP8266HTTPUpdateServer` des Core bedient (Feldname `firmware`). Zugang wie bei `/config`: mit Basis-Login, wenn aktiviert; im Konfigurationsmodus ohne Login.
+- **`/update`** wird von einem eigenen Upload-Handler bedient, der dem `ESP8266HTTPUpdateServer` des Core nachgebildet ist (Feldname `firmware`). Der eigene Handler ist nötig, weil die Core-Klasse den SDS011 nicht vor dem Flashen stoppen kann und bei leerem Passwort die Anmeldung ganz abschaltet. Zugang wie bei `/config`: mit Basis-Login, wenn aktiviert; im Konfigurationsmodus ohne Login.
 - Vor dem Flashen wird der SDS011 (und PMS/HPM) gestoppt (Abschnitt 7, E1), weil der Neustart sonst den Sensor abstürzen lassen kann.
 - Die NTP-Zeitsynchronisierung bleibt (sie wird für TLS und Zeitstempel gebraucht).
 
@@ -158,7 +158,7 @@ Soll (`fetchSensorBMX280`):
 |---|---|---|---|---|
 | G1 | `webserver_config_send_body_post`, Passwort-Zweig | Alle Passwörter werden mit `LEN_CFG_PASSWORD` (65) kopiert; `pwd_mqtt` und `pwd_influx` sind 90 Zeichen lang | Kopieren mit `c.cfg_len + 1` | fork |
 | G2 | `display_values`: `screens[8]` | Bis zu 12 Einträge möglich, Schreiben über das Arrayende | `screens[12]` und Index-Prüfung | #718 |
-| G3 | `readConfig` | Bei Parse-Fehler wird das vorhandene `config.json.old` nicht genutzt; Einstellungen fallen auf Default | Bei Parse-Fehler in `config.json` → `readConfig(true)` | #986, #1035 |
+| G3 | `readConfig` | Fällt bei Parse-Fehler bereits auf `config.json.old` zurück, schreibt die intakte Konfiguration aber nicht als `config.json` zurück | Beim Laden aus `.old`: `rewriteConfig = true` | #986, #1035 |
 | G4 | `connectWifi`, statische IP | Leeres DNS-Feld → statische IP wird komplett ignoriert | Leeres DNS → Gateway als DNS | #657, #1009 |
 | G5 | `fetchSensorHTU21D`, `fetchSensorBMP`, `fetchSensorSHT3X` | Temperaturkorrektur fehlt | `+ readCorrectionOffset(cfg::temp_correction)` | #1044 |
 | G6 | `readCorrectionOffset` | Nur eine Nachkommastelle (`-0.55` → `-0.5`) | Zwei Nachkommastellen | #853, #927 |
@@ -174,7 +174,7 @@ Soll (`fetchSensorBMX280`):
 
 ## 10. Merge-Hygiene und kleine Optimierungen
 
-- Reine Whitespace-Umformatierung gegenüber Upstream zurückdrehen (etwa 150 Zeilen in `airrohr-firmware.ino`, `defines.h`, `ext_def.h`). Nachweis: `firmware.bin` ist vor und nach diesem Schritt identisch.
+- Reine Whitespace-Umformatierung gegenüber Upstream zurückdrehen (59 Zeilen in `airrohr-firmware.ino`, `defines.h`, `airrohr-cfg.h.py`; ausgenommen sind 9 Zeilen mit geänderten String-Literalen und 14 Zeilen, deren Einrückung aus einer Strukturänderung des Forks folgt). Nachweis: `firmware.bin` ist vor und nach diesem Schritt identisch.
 - Auskommentierten Code (`//server.addHandler…`) entfernen; Einrückung der MQTT-Zeilen in `airrohr-cfg.h.py` angleichen.
 - `RESERVE_STRING(data, LARGE_STR)` → `XLARGE_STR` (weniger `realloc` des langlebigen Daten-Strings).
 - `LoggingSerial::popLines()`: Puffer einmal reservieren statt byteweise `+=`.
@@ -190,13 +190,13 @@ Die Seiten werden aus PROGMEM-Schnipseln und `String`s in `start_html_page()` �
 | U2 | Kopfzeile | `<meta name='color-scheme' content='light dark'>`; Kopf als Farbverlauf; Logo, ID und Version bleiben |
 | U3 | Startseite | Kacheln für die aktuellen Werte (PM2.5, PM10, Temperatur, Luftfeuchte, Luftdruck, CO₂ – nur die Sensoren, die an sind und einen gültigen Wert haben), darunter die Links als Karten im Grid, neu: „Firmware-Update" |
 | U4 | Seite `/firmware` | Karte mit aktueller Version und Build-Datum, Dateiwahl, Fortschrittsbalken, Ergebnis; nach erfolgreichem Update lädt die Seite nach 20 s neu |
-| U5 | Texte | sechs neue `INTL_*`-Schlüssel in allen 29 Sprachdateien (Deutsch in `intl_de.h`, Englisch sonst) |
+| U5 | Texte | neun neue `INTL_*`-Schlüssel in allen 31 Sprachdateien (Deutsch in `intl_de.h`, Englisch sonst) |
 
 ## 12. Optionale Bausteine (vom Nutzer gewählt)
 
 | # | Baustein | Umsetzung | Beleg |
 |---|---|---|---|
-| O1 | Upstream-PR #1042 | Unverändert übernehmen: `debug_outln_WiFi()` zeigt beim Verbinden den WLAN-Status statt Punkte, `display_debug()` loggt seinen Text, `debug_outln_info(const __FlashStringHelper*, int)` in `utils.cpp/.h` | – |
+| O1 | Upstream-PR #1042 | Übernehmen (Flash-Strings `F()` statt der RAM-Literale `FPSTR("…")` des PRs): `debug_outln_WiFi()` zeigt beim Verbinden den WLAN-Status statt Punkte, `display_debug()` loggt seinen Text, `debug_outln_info(const __FlashStringHelper*, int)` in `utils.cpp/.h` | – |
 | O2 | Schnellere CI-Builds | Pull-Requests und `feature/**` bauen nur `nodemcuv2` und `nodemcuv2_en` | – |
 | O3 | CORS | `Access-Control-Allow-Origin: *` auf `/data.json` und `/metrics` | #352 |
 | O4 | Einstellbarer NTP-Server | Config-Feld `ntp_server` (String, 64 Zeichen, Default leer = Pool-Server); Formularfeld „NTP Server" hinter Messintervall/Konfigurationsmodus; `setupNetworkTime()` nutzt den eigenen Server als ersten, `1.pool.ntp.org` als Fallback | #1021 |
@@ -218,7 +218,7 @@ Die Seiten werden aus PROGMEM-Schnipseln und `String`s in `start_html_page()` �
 | RAM statisch | höchstens 36.300 B zuzüglich WebUI (Ziel: unter 37.000 B) |
 | Flash | 751.603 B plus grob 20–40 KB (Stylesheet, Update-Server, Watchdog) |
 | Whitespace-Schritt | `firmware.bin` md5-identisch |
-| Alle 28 Envs | grün; Loader baut lokal |
+| Alle 30 Envs | grün; Loader baut lokal |
 | Watchdog-Zustandslogik und Payload-Transformer | Logiktest auf dem PC (Wegwerf-Harness außerhalb des Repos) |
 | WebUI | Seiten werden im Build ausgeliefert; Layout am Desktop und in Handy-Breite per Screenshot geprüft (lokal gerenderter Kopf der Seiten) |
 | NTP-Feld und CORS | Config speichern/lesen; `/data.json` und `/metrics` setzen den Header |

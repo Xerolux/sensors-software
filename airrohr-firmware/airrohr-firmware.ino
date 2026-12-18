@@ -2853,6 +2853,7 @@ static void webserver_not_found()
  ****************************************************************/
 static bool fwUpdateAuthenticated = false;
 static String fwUpdateError; // empty: the last upload succeeded
+static uint32_t fwUpdateMaxSize = 0; // size the update was started with
 
 static void webserver_firmware()
 {
@@ -2866,6 +2867,28 @@ static void webserver_firmware()
 	start_html_page(page_content, F(INTL_FIRMWARE_UPDATE));
 	page_content += FPSTR(WEB_FIRMWARE_PAGE_CONTENT);
 	end_html_page(page_content);
+}
+
+// On the next start the loader copies the uploaded image to the beginning of the flash. Like the firmware.bin of
+// PlatformIO it has to carry the loader in its first sector in front of the application, anything else would leave
+// a sensor that does not start.
+static bool fwUpdateImageValid()
+{
+	uint32_t header[2] = {0, 0}; // magic, number of segments, flash mode, flash size and speed; entry point
+	uint32_t segment[2] = {0, 0}; // load address, size
+	// the core stores the update right below the file system
+	const uint32_t start = ESP.getFreeSketchSpace() + ((ESP.getSketchSize() + 0xFFF) & 0xFFFFF000) - fwUpdateMaxSize;
+	uint32_t pos = start;
+	ESP.flashRead(pos, header, sizeof(header));
+	pos += sizeof(header);
+	bool valid = (header[0] & 0xFF) == 0xE9 && ((header[0] >> 8) & 0xFF) > 0;
+	for (uint8_t i = 0; valid && i < ((header[0] >> 8) & 0xFF); ++i)
+	{
+		ESP.flashRead(pos, segment, sizeof(segment));
+		pos += sizeof(segment) + segment[1];
+		valid = pos <= start + 0x1000; // the first image has to fit into the first sector
+	}
+	return valid;
 }
 
 static void webserver_update_upload()
@@ -2890,8 +2913,8 @@ static void webserver_update_upload()
 		// a running particle sensor may crash when the NodeMCU reboots, so stop it first
 		stopParticleSensors();
 		// the new image is stored next to the running sketch and copied over it while rebooting
-		const uint32_t maxSketchSpace = (ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000;
-		if (!Update.begin(maxSketchSpace, U_FLASH))
+		fwUpdateMaxSize = (ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000;
+		if (!Update.begin(fwUpdateMaxSize, U_FLASH))
 		{
 			StreamString error;
 			Update.printError(error);
@@ -2909,7 +2932,12 @@ static void webserver_update_upload()
 	}
 	else if (fwUpdateAuthenticated && upload.status == UPLOAD_FILE_END && !fwUpdateError.length())
 	{
-		if (Update.end(true)) // true: use the size written so far
+		if (!fwUpdateImageValid())
+		{
+			Update.end();
+			fwUpdateError = F("not a firmware image with loader");
+		}
+		else if (Update.end(true)) // true: use the size written so far
 		{
 			debug_outln_info(F("Firmware update received: "), String(upload.totalSize));
 		}
@@ -2930,7 +2958,9 @@ static void webserver_update_upload()
 
 static void webserver_update()
 {
-	if (!fwUpdateAuthenticated)
+	const bool authenticated = fwUpdateAuthenticated;
+	fwUpdateAuthenticated = false; // every upload has to authenticate on its own
+	if (!authenticated)
 	{
 		server.requestAuthentication(BASIC_AUTH, "Sensor Login", F("Authentication failed"));
 		return;

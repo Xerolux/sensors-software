@@ -10,6 +10,7 @@ NRZ-2026-136-B2 (Xerolux fork)
   SDS011 error binary sensor); reconnect at most every 30 seconds
 * Web UI: modern light design with automatic dark mode, value tiles on the start page; "Übersicht" in the
   heading of a page leads back to the start page (found in the test on the sensor)
+* "Xerolux Fork" shows in the page title, the header and the footer of every page
 * Configurable NTP server, CORS on /data.json and /metrics, /values reloads automatically
 * openSenseMap API key (upstream PR #1076), WiFi status in the log (upstream PR #1042)
 * Fixes: config passwords up to 90 characters, static IP without DNS, escaped SSIDs, serial log only with login,

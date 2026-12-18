@@ -59,6 +59,7 @@ const char INTL_USE_BETA[] PROGMEM = "Lade Beta Versionen";
 #define INTL_FIRMWARE_REBOOT "Update erfolgreich. Der Sensor startet neu, die Seite lädt gleich neu."
 #define INTL_FIRMWARE_FAILED "Update fehlgeschlagen"
 #define INTL_FIRMWARE_NOTE "Nur Firmware-Dateien dieses Forks verwenden (latest_de.bin). Der Sensor startet nach dem Upload neu."
+#define INTL_FORK_NOTE "Xerolux Fork der airRohr-Firmware von Sensor.Community, nicht die offizielle Firmware"
 const char INTL_DISPLAY[] PROGMEM = "OLED SSD1306";
 const char INTL_SH1106[] PROGMEM = "OLED SH1106";
 const char INTL_FLIP_DISPLAY[] PROGMEM = "OLED Display um 180° drehen";

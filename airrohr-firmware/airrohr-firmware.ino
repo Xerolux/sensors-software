@@ -1363,8 +1363,9 @@ static void start_html_page(String &page_content, const String &title)
 	last_page_load = millis();
 
 	RESERVE_STRING(s, LARGE_STR);
+	const bool home = !title.length(); // the start page has no title of its own
 	s = FPSTR(WEB_PAGE_HEADER);
-	s.replace("{t}", title);
+	s.replace("{t}", home ? String(INTL_PM_SENSOR) : title);
 	server.setContentLength(CONTENT_LENGTH_UNKNOWN);
 	server.send(200, FPSTR(TXT_CONTENT_TYPE_TEXT_HTML), s);
 
@@ -1372,7 +1373,7 @@ static void start_html_page(String &page_content, const String &title)
 
 	s = FPSTR(WEB_PAGE_HEADER_BODY);
 	s.replace("{t}", title);
-	if (title != " ")
+	if (!home)
 	{
 		// "Übersicht" leads back to the start page
 		s.replace("{n}", F("<a href='/'>" INTL_HOME "</a> &raquo; "));

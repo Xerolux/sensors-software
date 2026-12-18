@@ -42,7 +42,7 @@ const char SENSORS_DNMS[] PROGMEM = "DNMS";
 const char WEB_PAGE_HEADER[] PROGMEM = "<!DOCTYPE html><html lang='" INTL_LANG "'>\
 <head>\
 <meta charset='utf-8'/>\
-<title>{t}</title>";
+<title>{t} &ndash; Xerolux Fork</title>";
 
 const char WEB_PAGE_STATIC_CSS[] PROGMEM = "\
 :root{--bg:#f1f5f9;--surface:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;--accent:#2563eb;--accent-2:#1d4ed8;--accent-soft:#eff6ff;--danger:#dc2626;--danger-2:#b91c1c;--ok:#15803d;--head-a:#2563eb;--head-b:#1e40af;--shadow:0 1px 3px rgba(15,23,42,.08),0 4px 12px rgba(15,23,42,.06)}\
@@ -57,6 +57,8 @@ a{color:var(--accent)}\
 .logo{display:inline-block;flex:0 0 auto}\
 .canvas-text h3{margin:0;font-size:1.25rem}\
 .canvas-text small{font-weight:600;opacity:.9}\
+.fork{display:inline-block;margin-left:8px;padding:2px 10px;border:1px solid rgba(255,255,255,.75);border-radius:999px;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;vertical-align:middle}\
+.fork-note{margin-top:6px}\
 table{border-collapse:collapse;width:100%;margin:0 0 12px}\
 td,th{padding:6px 8px;vertical-align:top;border-bottom:1px solid var(--border);text-align:left}\
 th{color:var(--muted);font-weight:600}\
@@ -107,13 +109,13 @@ const char WEB_PAGE_HEADER_HEAD[] PROGMEM = "<meta name='viewport' content='widt
 <meta name='color-scheme' content='light dark'>\
 <meta name='theme-color' content='#2563eb' media='(prefers-color-scheme: light)'>\
 <meta name='theme-color' content='#0b1220' media='(prefers-color-scheme: dark)'>\
-<link rel='stylesheet' href='" STATIC_PREFIX "?r=css&amp;v=" SOFTWARE_VERSION_STR "'>\
+<link rel='stylesheet' href='" STATIC_PREFIX "?r=css&amp;v=" SOFTWARE_VERSION_STR "-" __TIME__ "'>\
 </head><body>\
 <div class='canvas'>\
 <a class='logo' href='/' aria-label='" INTL_BACK_TO_HOME "'>\
 <img src='" STATIC_PREFIX "?r=logo' alt='" INTL_BACK_TO_HOME "' width='100' height='89'/></a>";
 
-const char WEB_PAGE_HEADER_BODY[] PROGMEM = "<div class='canvas-text'><h3>" INTL_PM_SENSOR "</h3>\
+const char WEB_PAGE_HEADER_BODY[] PROGMEM = "<div class='canvas-text'><h3>" INTL_PM_SENSOR " <span class='fork'>Xerolux Fork</span></h3>\
 <small>ID: {id} ({macid})<br/>" INTL_FIRMWARE ": " SOFTWARE_VERSION_STR "/" INTL_LANG "&nbsp;(" __DATE__ ")</small>\
 </div></div><div class='content'><h4>{n}{t}</h4>";
 
@@ -129,7 +131,7 @@ const char WEB_PAGE_FOOTER[] PROGMEM = "<br/><br/>"
 		"<a href='https://codefor.de/stuttgart/' target='_blank' rel='noreferrer'>"
 		"&copy; Open Knowledge Lab Stuttgart a.o. (Code for Germany)</a>&nbsp;&nbsp;("
                 "<a href='https://github.com/Xerolux/sensors-software/issues' target='_blank' rel='noreferrer'>" INTL_REPORT_ISSUE "</a>"
-		")</div></footer></body></html>\r\n";
+		")</div><div class='fork-note'><b>Xerolux Fork</b> &ndash; " INTL_FORK_NOTE "</div></footer></body></html>\r\n";
 
 const char WEB_ROOT_PAGE_CONTENT[] PROGMEM = "<div class='cards'>\
 <a class='card' href='/values'>{t}</a>\

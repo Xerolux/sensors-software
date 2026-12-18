@@ -107,7 +107,10 @@ bool BMX280::init() {
   while (--attempts && isReadingCalibration())
     delay(10);
 
+  _readError = false;
   readCoefficients(); // read trimming parameters, see DS 4.2.2
+  if (_readError)     // no or faulty sensor: don't calculate with bogus calibration data
+    return false;
 
   setSampling(); // use defaults
 
@@ -168,25 +171,40 @@ void BMX280::write8(uint8_t reg, uint8_t value) {
 }
 
 /*!
+ *   @brief  Selects a register and requests count bytes
+ *   @param reg the register address to read from
+ *   @param count number of bytes to request
+ *   @returns true when the sensor acknowledged and provides the data
+ */
+bool BMX280::startRead(uint8_t reg, uint8_t count) {
+  _wire->beginTransmission((uint8_t)_i2caddr);
+  _wire->write((uint8_t)reg);
+  if (_wire->endTransmission() != 0)
+    return false;
+  return _wire->requestFrom((uint8_t)_i2caddr, count) == count;
+}
+
+/*!
  *   @brief  Reads an 8 bit value over I2C
  *   @param reg the register address to read from
  *   @returns the data byte read from the device
  */
 uint8_t BMX280::read8(uint8_t reg) {
-  _wire->beginTransmission((uint8_t)_i2caddr);
-  _wire->write((uint8_t)reg);
-  _wire->endTransmission();
-  _wire->requestFrom((uint8_t)_i2caddr, (uint8_t)1);
+  if (!startRead(reg, 1)) {
+    _readError = true;
+    return 0;
+  }
   return _wire->read();
 }
+
 
 uint16_t BMX280::read16_LE(uint8_t reg) {
   uint16_t value;
 
-  _wire->beginTransmission((uint8_t)_i2caddr);
-  _wire->write((uint8_t)reg);
-  _wire->endTransmission();
-  _wire->requestFrom((uint8_t)_i2caddr, (uint8_t)2);
+  if (!startRead(reg, 2)) {
+    _readError = true;
+    return 0;
+  }
   value = _wire->read();
   value |= (uint16_t) _wire->read() << 8;
   return value;
@@ -209,10 +227,10 @@ int16_t BMX280::readS16_LE(uint8_t reg) {
 uint32_t BMX280::read24(uint8_t reg) {
   uint32_t value;
 
-  _wire->beginTransmission((uint8_t)_i2caddr);
-  _wire->write((uint8_t)reg);
-  _wire->endTransmission();
-  _wire->requestFrom((uint8_t)_i2caddr, (uint8_t)3);
+  if (!startRead(reg, 3)) {
+    _readError = true;
+    return 0;
+  }
 
   value = _wire->read();
   value <<= 8;
@@ -282,8 +300,9 @@ bool BMX280::isReadingCalibration(void) {
 float BMX280::readTemperature(void) {
   int32_t var1, var2;
 
+  _readError = false;
   int32_t adc_T = read24(BMX280_REGISTER_TEMPDATA);
-  if (adc_T == 0x800000) // value in case temp measurement was disabled
+  if (_readError || adc_T == 0x800000) // value in case temp measurement was disabled
     return NAN;
   adc_T >>= 4;
 
@@ -308,10 +327,11 @@ float BMX280::readTemperature(void) {
  */
 float BMX280::readPressure(void) {
 
-  readTemperature(); // must be done first to get t_fine
+  if (isnan(readTemperature())) // must be done first to get t_fine
+    return NAN;
 
   uint32_t adc_P = read24(BMX280_REGISTER_PRESSUREDATA);
-  if (adc_P == 0x800000) // value in case pressure measurement was disabled
+  if (_readError || adc_P == 0x800000) // value in case pressure measurement was disabled
     return NAN;
 
   adc_P >>= 4;
@@ -328,7 +348,7 @@ float BMX280::readPressure(void) {
 
   // avoid exception caused by division by zero
   if (var1 == 0) {
-    return 30000.0f;
+    return NAN;
   }
   p = 1048576 - adc_P;
   p = (((p << 31) - var2) * 3125) / var1;
@@ -347,9 +367,12 @@ float BMX280::readHumidity(void) {
   if (_sensorID != BME280_SENSOR_ID)
     return NAN;
 
-  readTemperature(); // must be done first to get t_fine
+  if (isnan(readTemperature())) // must be done first to get t_fine
+    return NAN;
 
   uint16_t raw_h = read16_LE(BMX280_REGISTER_HUMIDDATA);
+  if (_readError)
+    return NAN;
   int32_t adc_H = (uint16_t) ((raw_h >> 8) | (raw_h << 8));
   if (adc_H == 0x8000) // value in case humidity measurement was disabled
     return NAN;

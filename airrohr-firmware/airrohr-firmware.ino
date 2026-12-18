@@ -346,6 +346,8 @@ Adafruit_BMP085 bmp;
 BMX280 bmx280;
 const uint8_t bmx280_default_i2c_address = 0x77;
 const uint8_t bmx280_alternate_i2c_address = 0x76;
+static uint8_t bmx280_read_error_count = 0;
+static uint8_t bmx280_last_i2c_address = bmx280_default_i2c_address; // last address the sensor answered on
 
 /*****************************************************************
  * SHT3x declaration                                             *
@@ -3674,29 +3676,42 @@ static void fetchSensorBMX280(String &s)
 	const auto t = bmx280.readTemperature();
 	const auto p = bmx280.readPressure();
 	const auto h = bmx280.readHumidity();
-	if (isnan(t) || isnan(p))
+	// plausibility: a disturbed transfer must not be published as a value
+	const bool t_ok = !isnan(t) && t > -40.0f && t < 85.0f;
+	const bool p_ok = !isnan(p) && p > 30000.0f && p < 110000.0f;
+	const bool h_ok = !isnan(h) && h >= 0.0f && h <= 100.0f;
+	if (!t_ok || !p_ok)
 	{
 		last_value_BMX280_T = -128.0;
 		last_value_BMX280_P = -1.0;
 		last_value_BME280_H = -1.0;
 		debug_outln_error(F("BMP/BME280 read failed"));
+		if (++bmx280_read_error_count >= 5)
+		{
+			// the sensor may have suffered a drop in supply voltage and stopped measuring
+			bmx280_read_error_count = 0;
+			debug_outln_info(F("Re-initialising BMx280"));
+			initBMX280(bmx280_last_i2c_address);
+		}
+		return;
+	}
+	bmx280_read_error_count = 0;
+	last_value_BMX280_T = t + readCorrectionOffset(cfg::temp_correction);
+	last_value_BMX280_P = p;
+	if (bmx280.sensorID() == BME280_SENSOR_ID)
+	{
+		add_Value2Json(s, F("BME280_temperature"), FPSTR(DBG_TXT_TEMPERATURE), last_value_BMX280_T);
+		add_Value2Json(s, F("BME280_pressure"), FPSTR(DBG_TXT_PRESSURE), last_value_BMX280_P);
+		last_value_BME280_H = h_ok ? h : -1.0;
+		if (h_ok)
+		{
+			add_Value2Json(s, F("BME280_humidity"), FPSTR(DBG_TXT_HUMIDITY), last_value_BME280_H);
+		}
 	}
 	else
 	{
-		last_value_BMX280_T = t + readCorrectionOffset(cfg::temp_correction);
-		last_value_BMX280_P = p;
-		if (bmx280.sensorID() == BME280_SENSOR_ID)
-		{
-			add_Value2Json(s, F("BME280_temperature"), FPSTR(DBG_TXT_TEMPERATURE), last_value_BMX280_T);
-			add_Value2Json(s, F("BME280_pressure"), FPSTR(DBG_TXT_PRESSURE), last_value_BMX280_P);
-			last_value_BME280_H = h;
-			add_Value2Json(s, F("BME280_humidity"), FPSTR(DBG_TXT_HUMIDITY), last_value_BME280_H);
-		}
-		else
-		{
-			add_Value2Json(s, F("BMP280_pressure"), FPSTR(DBG_TXT_PRESSURE), last_value_BMX280_P);
-			add_Value2Json(s, F("BMP280_temperature"), FPSTR(DBG_TXT_TEMPERATURE), last_value_BMX280_T);
-		}
+		add_Value2Json(s, F("BMP280_pressure"), FPSTR(DBG_TXT_PRESSURE), last_value_BMX280_P);
+		add_Value2Json(s, F("BMP280_temperature"), FPSTR(DBG_TXT_TEMPERATURE), last_value_BMX280_T);
 	}
 	debug_outln_info(FPSTR(DBG_TXT_SEP));
 	debug_outln_verbose(FPSTR(DBG_TXT_END_READING), FPSTR(sensor_name));
@@ -5702,6 +5717,7 @@ static bool initBMX280(char addr)
 	if (bmx280.begin(addr))
 	{
 		debug_outln_info(FPSTR(DBG_TXT_FOUND));
+		bmx280_last_i2c_address = addr;
 		bmx280.setSampling(
 			BMX280::MODE_FORCED,
 			BMX280::SAMPLING_X1,

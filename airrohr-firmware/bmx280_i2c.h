@@ -95,6 +95,8 @@ protected:
   TwoWire *_wire; //!< pointer to a TwoWire object
   void readCoefficients(void);
   bool isReadingCalibration(void);
+  bool startRead(uint8_t reg, uint8_t count);
+  bool _readError = false; //!< set when the last I2C transfer failed
 
   void write8(uint8_t reg, uint8_t value);
   uint8_t read8(uint8_t reg);

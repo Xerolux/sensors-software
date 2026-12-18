@@ -1374,11 +1374,12 @@ static void start_html_page(String &page_content, const String &title)
 	s.replace("{t}", title);
 	if (title != " ")
 	{
-		s.replace("{n}", F("&raquo;"));
+		// "Übersicht" leads back to the start page
+		s.replace("{n}", F("<a href='/'>" INTL_HOME "</a> &raquo; "));
 	}
 	else
 	{
-		s.replace("{n}", emptyString);
+		s.replace("{n}", FPSTR(INTL_HOME));
 	}
 	s.replace("{id}", esp_chipid);
 	s.replace("{macid}", esp_mac_id);

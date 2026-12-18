@@ -115,7 +115,7 @@ const char WEB_PAGE_HEADER_HEAD[] PROGMEM = "<meta name='viewport' content='widt
 
 const char WEB_PAGE_HEADER_BODY[] PROGMEM = "<div class='canvas-text'><h3>" INTL_PM_SENSOR "</h3>\
 <small>ID: {id} ({macid})<br/>" INTL_FIRMWARE ": " SOFTWARE_VERSION_STR "/" INTL_LANG "&nbsp;(" __DATE__ ")</small>\
-</div></div><div class='content'><h4>" INTL_HOME " {n} {t}</h4>";
+</div></div><div class='content'><h4>{n}{t}</h4>";
 
 const char BR_TAG[] PROGMEM = "<br/>";
 const char WEB_DIV_PANEL[] PROGMEM = "</div><div class='panel' id='panel{v}'>";

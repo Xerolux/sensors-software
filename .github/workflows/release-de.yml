@@ -5,22 +5,33 @@ on:
     types: [published]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # PlatformIO version the full build was verified with
+  PLATFORMIO_VERSION: 6.1.19
+
 jobs:
   build_and_release:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
-          python-version: '3.12'
+          python-version: '3.13'
 
       - name: Install PlatformIO
         run: |
           python3 -m pip install --upgrade pip
-          pip3 install platformio
+          pip3 install platformio==${{ env.PLATFORMIO_VERSION }}
           platformio --version
 
       - name: Build firmware
@@ -29,7 +40,7 @@ jobs:
           platformio run -e nodemcuv2
 
       - name: Upload Release Asset
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         if: github.event_name == 'release'
         with:
           files: airrohr-firmware/builds/latest_de.bin

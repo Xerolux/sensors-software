@@ -33,6 +33,9 @@ const char WWW_PASSWORD[] PROGMEM = "";
 #define SENSEBOXID ""
 #define SENSEMAP_APIKEY ""
 
+// NTP server for time synchronisation, empty = pool.ntp.org
+#define NTP_SERVER ""
+
 enum LoggerEntry {
     LoggerSensorCommunity,
     LoggerMadavi,

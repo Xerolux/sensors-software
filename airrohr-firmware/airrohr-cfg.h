@@ -83,6 +83,7 @@ enum ConfigShapeId {
 	Config_powersave,
 	Config_senseboxid,
 	Config_sensemap_apikey,
+	Config_ntp_server,
 	Config_send2custom,
 	Config_host_custom,
 	Config_url_custom,
@@ -164,6 +165,7 @@ static constexpr char CFG_KEY_TIME_FOR_WIFI_CONFIG[] PROGMEM = "time_for_wifi_co
 static constexpr char CFG_KEY_POWERSAVE[] PROGMEM = "powersave";
 static constexpr char CFG_KEY_SENSEBOXID[] PROGMEM = "senseboxid";
 static constexpr char CFG_KEY_SENSEMAP_APIKEY[] PROGMEM = "sensemap_apikey";
+static constexpr char CFG_KEY_NTP_SERVER[] PROGMEM = "ntp_server";
 static constexpr char CFG_KEY_SEND2CUSTOM[] PROGMEM = "send2custom";
 static constexpr char CFG_KEY_HOST_CUSTOM[] PROGMEM = "host_custom";
 static constexpr char CFG_KEY_URL_CUSTOM[] PROGMEM = "url_custom";
@@ -245,6 +247,7 @@ static constexpr ConfigShapeEntry configShape[] PROGMEM = {
 	{ Config_Type_Bool, 0, CFG_KEY_POWERSAVE, &cfg::powersave },
 	{ Config_Type_String, sizeof(cfg::senseboxid)-1, CFG_KEY_SENSEBOXID, cfg::senseboxid },
 	{ Config_Type_Password, sizeof(cfg::sensemap_apikey)-1, CFG_KEY_SENSEMAP_APIKEY, cfg::sensemap_apikey },
+	{ Config_Type_String, sizeof(cfg::ntp_server)-1, CFG_KEY_NTP_SERVER, cfg::ntp_server },
 	{ Config_Type_Bool, 0, CFG_KEY_SEND2CUSTOM, &cfg::send2custom },
 	{ Config_Type_String, sizeof(cfg::host_custom)-1, CFG_KEY_HOST_CUSTOM, cfg::host_custom },
 	{ Config_Type_String, sizeof(cfg::url_custom)-1, CFG_KEY_URL_CUSTOM, cfg::url_custom },

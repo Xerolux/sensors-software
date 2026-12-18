@@ -216,6 +216,7 @@ namespace cfg
 	bool ssl_dusti = SSL_SENSORCOMMUNITY;
 	char senseboxid[LEN_SENSEBOXID] = SENSEBOXID;
 	char sensemap_apikey[LEN_CFG_PASSWORD] = SENSEMAP_APIKEY;
+	char ntp_server[LEN_NTP_SERVER] = NTP_SERVER;
 
 	char host_influx[LEN_HOST_INFLUX];
 	char url_influx[LEN_URL_INFLUX];
@@ -1706,6 +1707,7 @@ static void webserver_config_send_body_get(String &page_content)
 	add_form_input(page_content, Config_debug, FPSTR(INTL_DEBUG_LEVEL), 1);
 	add_form_input(page_content, Config_sending_intervall_ms, FPSTR(INTL_MEASUREMENT_INTERVAL), 5);
 	add_form_input(page_content, Config_time_for_wifi_config, FPSTR(INTL_DURATION_ROUTER_MODE), 5);
+	add_form_input(page_content, Config_ntp_server, F("NTP Server"), LEN_NTP_SERVER - 1);
 	page_content += FPSTR(TABLE_TAG_CLOSE_BR);
 
 	server.sendContent(page_content);
@@ -2239,6 +2241,10 @@ static void webserver_values()
 
 	add_table_value(F("WiFi"), FPSTR(INTL_SIGNAL_STRENGTH), String(last_signal_strength), "dBm");
 	add_table_value(F("WiFi"), FPSTR(INTL_SIGNAL_QUALITY), String(signal_quality), "%");
+	// reload when the next measurement is due, so the page shows current values
+	page_content += F("<script>window.setTimeout(function(){location.reload();},");
+	page_content += String(cfg::sending_intervall_ms);
+	page_content += F(");</script>");
 
 	page_content += FPSTR(TABLE_TAG_CLOSE_BR);
 	page_content += FPSTR(BR_TAG);
@@ -2581,6 +2587,7 @@ static void webserver_data_json()
 	s2 += String((long)((age + 500) / 1000));
 	s2 += F("\", \"sensordatavalues\"");
 	s1.replace(F(", \"sensordatavalues\""), s2);
+	server.sendHeader(F("Access-Control-Allow-Origin"), F("*"));
 	server.send(200, FPSTR(TXT_CONTENT_TYPE_JSON), s1);
 }
 
@@ -2624,6 +2631,7 @@ static void webserver_metrics_endpoint()
 	}
 	page_content += F("# EOF\n");
 	debug_outln(page_content, DEBUG_MED_INFO);
+	server.sendHeader(F("Access-Control-Allow-Origin"), F("*"));
 	server.send(200, FPSTR(TXT_CONTENT_TYPE_TEXT_PLAIN), page_content);
 }
 
@@ -5987,7 +5995,7 @@ static void setupNetworkTime()
 {
 	// server name ptrs must be persisted after the call to configTime because internally
 	// the pointers are stored see implementation of lwip sntp_setservername()
-	static char ntpServer1[18], ntpServer2[18];
+	static char ntpServer1[LEN_NTP_SERVER], ntpServer2[18];
 #if defined(ESP8266)
 	settimeofday_cb([]()
 					{
@@ -6001,8 +6009,15 @@ static void setupNetworkTime()
 						sntp_time_set++;
 					});
 #endif
-	strcpy_P(ntpServer1, NTP_SERVER_1);
 	strcpy_P(ntpServer2, NTP_SERVER_2);
+	if (cfg::ntp_server[0])
+	{
+		strcpy(ntpServer1, cfg::ntp_server); // own NTP server, the pool stays as fallback
+	}
+	else
+	{
+		strcpy_P(ntpServer1, NTP_SERVER_1);
+	}
 	configTime(0, 0, ntpServer1, ntpServer2);
 }
 

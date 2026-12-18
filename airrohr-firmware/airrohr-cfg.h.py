@@ -59,6 +59,7 @@ Time		time_for_wifi_config
 Bool		powersave
 String		senseboxid
 Password		sensemap_apikey
+String		ntp_server
 Bool		send2custom
 String		host_custom
 String		url_custom

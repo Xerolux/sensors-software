@@ -1,12 +1,12 @@
 # airRohr · Xerolux Fork
 
-[![Firmware CI](https://github.com/Xerolux/sensors-software/actions/workflows/airohr-firmware.yml/badge.svg?branch=master)](https://github.com/Xerolux/sensors-software/actions/workflows/airohr-firmware.yml) · [Firmware herunterladen](https://github.com/Xerolux/sensors-software/releases/tag/NRZ-2026-136-B6) · [Changelog](CHANGELOG.md) · [Hardware und Pinbelegung](airrohr-firmware/Readme.md)
+[![Firmware CI](https://github.com/Xerolux/sensors-software/actions/workflows/airohr-firmware.yml/badge.svg?branch=master)](https://github.com/Xerolux/sensors-software/actions/workflows/airohr-firmware.yml) · [Firmware herunterladen](https://github.com/Xerolux/sensors-software/releases/tag/NRZ-2026-136-B7) · [Changelog](CHANGELOG.md) · [Hardware und Pinbelegung](airrohr-firmware/Readme.md)
 
 Der Xerolux-Fork der [Sensor.Community-Firmware](https://github.com/opendata-stuttgart/sensors-software) zeigt die Luftqualität direkt im Browser. Der ESP8266 liefert Oberfläche, Symbole und Diagramme aus seinem Flash. Für die Anzeige genügt eine Verbindung zum Sensor im eigenen WLAN.
 
 ![Dashboard mit aktuellen Messwerten, Verlauf und Gerätestatus](docs/screenshots/overview.png)
 
-*Live-Aufnahmen von einem ESP8266 mit SDS011 und BME280. Gerätekennung und Netzwerkadresse sind ausgeblendet.*
+*Live-Aufnahmen aus B6 von einem ESP8266 mit SDS011 und BME280. Gerätekennung und Netzwerkadresse sind ausgeblendet.*
 
 ## Vom Messwert zum Verlauf
 
@@ -39,13 +39,19 @@ Die Adresse des Sensors im Browser öffnen. Auf dem Smartphone stehen die Messka
 
 ![Debug-Seite im Dunkelmodus mit ausgeschalteter Protokollierung](docs/screenshots/debug.png)
 
+## Luftdruck in Home Assistant ab B7
+
+Unter **System → Konfiguration → APIs** den MQTT-Versand und **Home Assistant Discovery** aktivieren. Beim Verbindungsaufbau aktualisiert die Station die vorhandenen Discovery-Einträge. Für BME280, BMP280 und BMP180 rechnet Home Assistant den Stationsdruck jetzt von Pascal in Hektopascal um. Aus `94110` Pa werden `941,1` hPa. Fehlende oder ungültige Druckwerte erscheinen als „unbekannt“.
+
+Nach dem ersten Messintervall die Druckkarte mit der zugehörigen Entität vergleichen. Falls ihr bisher den Wert dieser Entität selbst durch 100 geteilt habt, entfernt diese Korrektur. **Die Rohwerte auf MQTT und unter `/data.json` bleiben in Pascal.** Für eigene Auswertungen dieser Rohwerte in hPa behaltet ihr die Umrechnung bei. Der bisherige Verlauf bleibt unverändert.
+
 ## Installation auf dem ESP8266
 
 ### Bereits auf diesem Fork mit 4 MB Flash und 1 MB SPIFFS
 
-1. [latest_de.bin herunterladen](https://github.com/Xerolux/sensors-software/releases/download/NRZ-2026-136-B6/latest_de.bin).
+1. [latest_de.bin herunterladen](https://github.com/Xerolux/sensors-software/releases/download/NRZ-2026-136-B7/latest_de.bin).
 2. Im Gerät unter **System → Firmware** die Datei auswählen und **Firmware hochladen** drücken. Während des Updates die Stromversorgung aufrechterhalten.
-3. Nach dem Neustart unter **Status** die Version `NRZ-2026-136-B6/DE` prüfen. Die erste Messung erscheint nach dem eingestellten Messintervall.
+3. Nach dem Neustart unter **Status** die Version `NRZ-2026-136-B7/DE` prüfen. Die erste Messung erscheint nach dem eingestellten Messintervall.
 
 Das Dashboard ist in der BIN-Datei enthalten. Für ein normales Update ist kein separater Dateisystem-Upload nötig. Updates werden bewusst im Browser gestartet. Der automatische Updater von Sensor.Community ist in diesem Fork entfernt.
 

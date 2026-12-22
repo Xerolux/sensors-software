@@ -1,3 +1,7 @@
+NRZ-2026-136-B7 (Xerolux fork, 2026-12-22)
+* Convert pressure from Pa to hPa in Home Assistant MQTT discovery templates for BME280, BMP280 and BMP180. Missing or invalid readings clear the numeric state.
+* Keep MQTT and HTTP payloads in Pa and preserve the existing entity IDs. Discovery templates are tested in CI.
+
 NRZ-2026-136-B6 (Xerolux fork, 2026-12-18)
 * Responsive dashboard on / and /values, browser-local 7-day history capped at 10,080 samples, charts, CSV export and JSON import.
 * Unified responsive device pages and shared theme. Dashboard assets compressed by PlatformIO and served from flash.

@@ -58,7 +58,7 @@
 #include <pgmspace.h>
 
 // increment on change
-#define SOFTWARE_VERSION_STR "NRZ-2026-136-B6"
+#define SOFTWARE_VERSION_STR "NRZ-2026-136-B7"
 String SOFTWARE_VERSION(SOFTWARE_VERSION_STR);
 
 /*****************************************************************
@@ -116,6 +116,7 @@ String SOFTWARE_VERSION(SOFTWARE_VERSION_STR);
 
 #include "./utils.h"
 #include "./mqtt_payload.h"
+#include "./mqtt_discovery.h"
 #include "./sds_watchdog.h"
 #include "defines.h"
 #include "ext_def.h"
@@ -3682,15 +3683,8 @@ static bool publishHAEntity(unsigned int i)
 	}
 	else
 	{
-		payload += F("{{ value_json.");
-		payload += e.key;
-		if (e.key_fallback[0])
-		{
-			payload += F(" | default(value_json.");
-			payload += e.key_fallback;
-			payload += ')';
-		}
-		payload += F(" | default('unknown') }}\",\"unit_of_meas\":\"");
+		appendHASensorTemplate(payload, e.key, e.key_fallback, e.device_class);
+		payload += F("\",\"unit_of_meas\":\"");
 		payload += e.unit;
 		payload += F("\",\"state_class\":\"measurement\"");
 	}

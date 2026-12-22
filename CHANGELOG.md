@@ -1,5 +1,15 @@
 # Changelog · airRohr Xerolux Fork
 
+## NRZ-2026-136-B7 · 22. Dezember 2026
+
+### Luftdruck in Home Assistant
+
+- Die MQTT-Discovery für BME280, BMP280 und BMP180 rechnet den Stationsdruck von Pa in hPa um. B6 zeigte beispielsweise 94.110 Pa als 94.110 hPa an. B7 liefert für die Home-Assistant-Entität 941,1 hPa.
+- Fehlende, nicht numerische oder nicht positive Druckwerte ergeben in Home Assistant den Zustand „unbekannt“. Die Vorlagen werden im Firmware-CI mit gültigen und fehlerhaften MQTT-Daten getestet.
+- Die Rohwerte im MQTT-Topic und in `/data.json` bleiben in Pa. Dashboard, Gerätekennungen, Entitätskennungen und Discovery-Topics bleiben unverändert.
+
+Nach dem Update sendet die Station bei aktivierter Discovery die korrigierten Beschreibungen beim nächsten MQTT-Verbindungsaufbau. Nach dem nächsten Messzyklus den Wert mit dem Stationsdruck im Dashboard vergleichen. Eine eigene Division durch 100 auf der Discovery-Entität entfernen. Eine Umrechnung direkt aus Rohdaten bleibt nötig. Bereits gespeicherte Messwerte werden durch das Firmware-Update nicht rückwirkend geändert.
+
 ## NRZ-2026-136-B6 · 18. Dezember 2026
 
 Erstes GitHub-Release dieses Forks. Der Vergleich unterscheidet den letzten [GitHub-Release-Tag von Sensor.Community, NRZ-2020-133](https://github.com/opendata-stuttgart/sensors-software/releases/tag/NRZ-2020-133), und den späteren [Upstream-Quellstand e43cf8f](https://github.com/opendata-stuttgart/sensors-software/blob/e43cf8fde5b60c555c143ec358aee884418ff82e/airrohr-firmware/airrohr-firmware.ino), der sich als `NRZ-2024-135` meldet. Der folgende Abschnitt beschreibt die Änderungen von Xerolux gegenüber diesem Quellstand.

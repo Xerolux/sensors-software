@@ -39,8 +39,10 @@ jobs:
       - name: Install dependencies
         run: |
           python3 -m pip install --upgrade pip
-          pip3 install platformio==${{ env.PLATFORMIO_VERSION }}
+          pip3 install platformio==${{ env.PLATFORMIO_VERSION }} "Jinja2>=3.1,<4"
           platformio --version
+      - name: Test Home Assistant MQTT discovery templates
+        run: python3 tests/test_mqtt_discovery.py -v
       - name: Determine build environments
         id: envs
         # all languages for master and beta branches, the default environments for pull requests and feature branches
